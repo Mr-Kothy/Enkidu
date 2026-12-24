@@ -43,12 +43,6 @@ function mk(cls,getIds){
 }
 function decorate(){
  const a=api();if(!a?.tasks)return;
- const t0=today(),byId=new Map(a.tasks().map(t=>[String(t.id),t]));
- for(const li of list.querySelectorAll('li.task:not([data-rs])')){
-  li.dataset.rs='1';
-  const t=byId.get(li.dataset.id);if(!t||t.done||!t.day||t.day>=t0)continue;
-  const meta=li.querySelector('.meta');if(meta)meta.append(mk('resched',()=>[t.id]));
- }
  if(list.dataset.view==='today')for(const h of list.querySelectorAll('li.section-head:not([data-rs])')){
   h.dataset.rs='1';
   if(h.querySelector('h2')?.textContent==='Po termínu')h.insertBefore(mk('resched-all',()=>overdue().map(x=>x.id)),h.querySelector('.sort-btn'));

@@ -10,11 +10,13 @@ function targetAt(x,y){
  for(const n of document.elementsFromPoint(x,y)){
   if(n===fab||fab.contains(n))continue;
   let el=n.closest?.('.cal-cell,.wk-col,.wk-adcell');if(el)return {el,kind:'day',day:el.dataset.day,attr:'data-over'};
+  el=n.closest?.('li.task[data-drop=task]');if(el){const tk=api()?.tasks().find(x=>String(x.id)===el.dataset.id);if(tk)return {el,kind:'subtask',task:tk,attr:'data-drop-over'};}
   el=n.closest?.('[data-ctx=label]');if(el)return {el,kind:'label',name:el.dataset.name,attr:'data-drop-over'};
   el=n.closest?.('[data-ctx=project]');if(el)return {el,kind:'project',name:el.dataset.name,attr:'data-drop-over'};
   el=n.closest?.('nav [data-drop=inbox]');if(el)return {el,kind:'inbox',attr:'data-drop-over'};
   el=n.closest?.('nav [data-drop=today]');if(el)return {el,kind:'today',attr:'data-drop-over'};
   el=n.closest?.('[data-drop=section]');if(el)return {el,kind:'section',project:el.dataset.project||'',section:el.dataset.section||'',attr:'data-drop-over'};
+  if(n.closest?.('main:not(.cal-full)')){const L=document.getElementById('tasks');if(L?.dataset.drop==='section')return {el:L,kind:'section',project:L.dataset.project||'',section:'',attr:'data-drop-over'};if(L?.dataset.view==='today')return {el:L,kind:'today',attr:'data-drop-over'};}
  }
  return null;
 }
@@ -38,6 +40,7 @@ function toast(msg,t){
 }
 const closeQuick=()=>{quick?.remove();quick=null;};
 function describe(t){
+ if(t.kind==='subtask')return 'jako podúkol „'+t.task.title+'“';
  if(t.kind==='label')return 'se štítkem @'+t.name;
  if(t.kind==='project')return 'v projektu '+t.name;
  if(t.kind==='inbox')return 'do Inboxu';
@@ -45,6 +48,7 @@ function describe(t){
  return t.section?'v oddílu '+t.section:(t.project?'v projektu '+t.project:'do Inboxu');
 }
 function extraOf(t){
+ if(t.kind==='subtask')return {parentId:t.task.id,project:t.task.project||'',section:t.task.section||''};
  if(t.kind==='label')return {tags:[t.name]};
  if(t.kind==='project')return {project:t.name};
  if(t.kind==='today')return {day:dayKey()};
@@ -64,7 +68,7 @@ function quickAdd(t,x,y){
  f.onsubmit=async e=>{e.preventDefault();const title=inp.value.trim();if(!title)return;ok.disabled=true;try{await createTask(title,extraOf(t));toast('Úkol „'+title+'“ přidán '+describe(t)+'.',t);}catch{toast('Úkol se nepodařilo uložit.');}closeQuick();};
  f.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closeQuick();}});
 }
-document.addEventListener('pointerdown',e=>{if(quick&&!quick.contains(e.target)&&!e.target.closest?.('.fab'))closeQuick();},true);
+document.addEventListener('pointerdown',e=>{if(quick&&!quick.contains(e.target)&&!e.target.closest?.('.fab')){closeQuick();window.enkiduSwallow?.(e);}},true);
 function initFab(){
 fab=document.querySelector('.fab');if(!fab)return false;
  fab.title='Přidat úkol (přetažením na den, projekt nebo štítek ho rovnou vytvoří tam)';

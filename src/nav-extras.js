@@ -54,3 +54,11 @@ new MutationObserver(active).observe(layout,{attributes:true,attributeFilter:['d
 setInterval(active,400);active();
 function dropTargets(){for(const r of nav.querySelectorAll('.proj-row[data-ctx=project]:not([data-drop])'))r.dataset.drop='project';}
 new MutationObserver(dropTargets).observe(nav,{childList:true});dropTargets();
+const dateCss=document.createElement('style');
+dateCss.textContent='.mob-date{display:none}@media(max-width:700px){.mob-date{display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-weight:650;font-size:.95rem;white-space:nowrap;pointer-events:none;color:var(--ink)}}';
+document.head.append(dateCss);
+const mobDate=document.createElement('span');mobDate.className='mob-date';mobDate.setAttribute('aria-hidden','true');
+aside.insertBefore(mobDate,settingsBtn);
+const dateFmt=new Intl.DateTimeFormat('cs-CZ',{weekday:'short',day:'numeric',month:'numeric'});
+const updDate=()=>{mobDate.textContent=dateFmt.format(new Date());};
+updDate();setInterval(updDate,60000);
