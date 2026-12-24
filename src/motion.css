@@ -22,10 +22,10 @@ dialog::backdrop{opacity:0;transition:opacity .2s ease,overlay .2s allow-discret
 dialog[open]::backdrop{opacity:1}
 @starting-style{dialog[open]::backdrop{opacity:0}}
 @media(max-width:700px){
-.enkidu-layout nav{animation:none;visibility:hidden;transform:translateX(calc((var(--dp,0) - 1) * (100% + 2rem)));transition:transform .3s cubic-bezier(.22,.9,.3,1),visibility 0s linear .3s;touch-action:pan-y;will-change:transform}
+.enkidu-layout[data-drawer] nav{animation:none;visibility:hidden;transform:translateX(calc((var(--dp,0) - 1) * (100% + 2rem)));transition:transform .3s cubic-bezier(.22,.9,.3,1),visibility 0s linear .3s;touch-action:pan-y;will-change:transform}
 .enkidu-layout[data-drawer=open] nav,.enkidu-layout[data-dragging] nav{visibility:visible;transition-delay:0s}
 .enkidu-layout[data-dragging] nav,.enkidu-layout[data-dragging] .drawer-backdrop,.enkidu-layout[data-dragging] .fab{transition:none}
-.enkidu-layout>.drawer-backdrop{opacity:var(--dp,0);pointer-events:none;transition:opacity .3s ease}
+.enkidu-layout[data-drawer]>.drawer-backdrop{display:block;opacity:var(--dp,0);pointer-events:none;transition:opacity .3s ease}
 .enkidu-layout[data-drawer=open]>.drawer-backdrop,.enkidu-layout[data-dragging]>.drawer-backdrop{pointer-events:auto}
 .enkidu-layout[data-drawer]>.fab{display:grid;opacity:calc(1 - var(--dp,0));transition:opacity .3s ease,transform .1s ease;pointer-events:auto}
 .enkidu-layout[data-drawer=open]>.fab{pointer-events:none}
