@@ -34,6 +34,9 @@ export function taskDetail(save){
  const dialog=document.createElement('dialog');dialog.style.cssText='width:min(38rem,calc(100% - 2rem));max-height:90vh';
  dialog.innerHTML='<div class="td-view"></div><form hidden><h2 id="task-edit-title">Upravit úkol</h2><label>Název<input name="title" required></label><div class="fields"><label>Den<input type="date" name="day"></label><label>Projekt<input name="project"></label></div><div class="fields"><label>Opakování<input name="recurrence" maxlength="200" placeholder="např. every week, každý pátek"></label><label>Priorita<select name="priority"><option value="1">P1 – nejvyšší</option><option value="2">P2 – vysoká</option><option value="3">P3 – střední</option><option value="4">P4 – běžná</option></select></label></div><label>Štítky (oddělené čárkou)<input name="tags" placeholder="auto, práce"></label><label>Popis (Markdown)<textarea name="bodyMarkdown" rows="7" placeholder="- První bod"></textarea></label><section aria-label="Náhled Markdownu"><h3>Náhled</h3><div data-preview></div></section><p role="status" hidden></p><div class="actions"><button type="button" data-cancel>Zpět</button><button type="submit">Uložit</button></div></form>';
  document.body.append(dialog);
+ const outside=e=>{const r=dialog.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;};
+ const dismiss=e=>{if(e.target!==dialog||!outside(e))return;e.preventDefault();if(!busy&&form.hidden)dialog.close();};
+ dialog.addEventListener('pointerdown',dismiss);dialog.addEventListener('contextmenu',dismiss);
  const view=dialog.querySelector('.td-view'),form=dialog.querySelector('form'),preview=dialog.querySelector('[data-preview]'),status=dialog.querySelector('[role=status]'),submit=form.querySelector('[type=submit]');
  const fields=['title','day','project','recurrence','bodyMarkdown'];let task,busy=false;
  const previewBox=dialog.querySelector('section');let showTimer;
