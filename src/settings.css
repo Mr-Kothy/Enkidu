@@ -27,3 +27,9 @@ html[data-density=compact] #tasks .section-head{margin-top:.9rem}
 #settings .build{margin-inline-start:auto;text-align:end;color:var(--muted);font-size:.8rem;font-variant-numeric:tabular-nums}
 #settings .build button{border:0;background:transparent;color:var(--accent);padding:0 0 0 .5rem;font:inherit;text-decoration:underline}
 @media(max-width:600px){#settings[open]{height:calc(100dvh - 1.5rem)}#settings .set-shell{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}#settings .set-tabs{flex-direction:row;border-inline-end:0;border-bottom:1px solid var(--line)}#settings .set-tabs button{width:auto}#settings .set-row{flex-wrap:wrap}}
+.add-section{padding-block:.6rem}
+.add-section .add-section-btn{display:flex;align-items:center;justify-content:center;gap:.8rem;width:100%;border:0;background:transparent;color:var(--muted);padding:.2rem 0;opacity:0;transition:opacity .15s}
+.add-section .add-section-btn::before,.add-section .add-section-btn::after{content:'';flex:1;border-top:1px solid var(--line)}
+.add-section:hover .add-section-btn,.add-section:focus-within .add-section-btn,.add-section .add-section-btn:focus-visible{opacity:1;color:var(--accent)}
+.add-section:hover .add-section-btn::before,.add-section:hover .add-section-btn::after{border-top-color:var(--accent)}
+@media(hover:none){.add-section .add-section-btn{opacity:.6}}
