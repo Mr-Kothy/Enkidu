@@ -1,11 +1,13 @@
 import {openTasks,tasksOperation,addProject,moveProject,saveProjectOrder,addSection,listProjectRows,listSections,listFilters,saveFilter,deleteFilter} from './storage.js';
+import {deleteTasks,deleteProjects,renameProject} from './storage-ext.js';
+import {contextMenu} from './context-menu.js';
 import {dayKey,sidebar,taskGroups} from './sidebar.js';
 import {icon,iconNode} from './icons.js';
-import {getColor} from './prefs.js';
+import {getColor,setColor} from './prefs.js';
 import {taskDetail} from './task-detail.js';
 import {projectDialog} from './project-dialog.js';
 import {runFilter,FilterError} from './filter.js';
-import {taskOverlay} from './task-overlay.js';
+import {taskOverlay,quickDates} from './task-overlay.js';
 import {nextOccurrence} from './recurrence.js';
 import {enableDnd,planMove,subtreeIds} from './dnd.js';
 import {filterDialog} from './filter-dialog.js';
@@ -223,6 +225,24 @@ function render(focusKey){
  }
  if(focusKey)[...list.querySelectorAll('.fold')].find(b=>b.dataset.key===focusKey)?.focus();
 }
+async function reloadAll(){
+ tasks=byPosition((await tasksOperation(db,'readonly',s=>s.getAll())).reverse());
+ try{projectRows=await listProjectRows(db);}catch{}
+ try{sectionList=await listSections(db);}catch{}
+ render();
+}
+contextMenu({
+ iconNode,quickDates,dayKey,getColor,setColor,
+ tasks:()=>tasks,projects:()=>fullRows(),sections:()=>sectionList,
+ say:t=>{status.textContent=t;},
+ openDetail:t=>detail(t),openProject:p=>openProject(p),
+ patch:async(t,p)=>{await update({...t,...p});},
+ save:t=>save(t),remove:ids=>deleteTasks(db,ids),
+ removeProject:async(names,ids)=>{if(ids.length)await deleteTasks(db,ids);await deleteProjects(db,names);},
+ rename:(a,b)=>renameProject(db,a,b),setParent:(n,p)=>moveProject(db,n,p),
+ addSection:(p,n)=>addSection(db,{project:p,name:n,position:Math.max(0,...sectionList.filter(s=>s.project===p).map(s=>s.position??0))+1024}),
+ reload:reloadAll
+});
 try{
  db=await openTasks();tasks=byPosition((await tasksOperation(db,'readonly',s=>s.getAll())).reverse());
  try{projectRows=await listProjectRows(db);}catch{status.textContent='Seznam projektů se nepodařilo načíst.';}
