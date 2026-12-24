@@ -1,0 +1,40 @@
+html,body{touch-action:pan-x pan-y;overscroll-behavior-x:none}
+input,select,textarea{font-size:max(16px,1rem)}
+button,summary{transition:background-color .15s ease,color .15s ease,border-color .15s ease,opacity .15s ease}
+.enkidu-layout{transition:grid-template-columns .25s ease}
+.enkidu-layout nav button{transition:background-color .15s ease,color .15s ease,transform .1s ease}
+.enkidu-layout nav button:active,.ov-chip:active,.add-row:active,dialog .actions button:active,.swatch:active{transform:scale(.96)}
+.fab{animation:fab-in .24s cubic-bezier(.2,1.3,.4,1)}
+.fab:active{transform:scale(.92)}
+.star .ic{transition:transform .2s cubic-bezier(.2,1.6,.4,1)}.star[aria-pressed=true] .ic,.title-icon[aria-pressed=true] .ic{animation:star-pop .3s ease}
+#tasks .task[data-new]{animation:task-in .26s ease-out both}
+#tasks .task[data-leaving]{overflow:hidden;pointer-events:none;animation:task-out .24s ease-in forwards}
+#tasks.view-enter{animation:view-in .22s ease-out}
+#tasks .check{transition:background-color .15s ease,border-color .15s ease,transform .15s ease}
+#tasks .check:active{transform:scale(.85)}
+#tasks .task{transition:background-color .15s ease}
+.ov-menu{animation:pop-in .16s ease-out;transform-origin:top left}
+.ov-chip{transition:background-color .15s ease,border-color .15s ease,color .15s ease,transform .1s ease}
+dialog{opacity:0;transform:translateY(14px) scale(.98);transition:opacity .2s ease,transform .2s ease,overlay .2s allow-discrete,display .2s allow-discrete}
+dialog[open]{opacity:1;transform:none}
+@starting-style{dialog[open]{opacity:0;transform:translateY(14px) scale(.98)}}
+dialog::backdrop{opacity:0;transition:opacity .2s ease,overlay .2s allow-discrete,display .2s allow-discrete}
+dialog[open]::backdrop{opacity:1}
+@starting-style{dialog[open]::backdrop{opacity:0}}
+@media(max-width:700px){
+.enkidu-layout nav{animation:none;visibility:hidden;transform:translateX(calc((var(--dp,0) - 1) * (100% + 2rem)));transition:transform .3s cubic-bezier(.22,.9,.3,1),visibility 0s linear .3s;touch-action:pan-y;will-change:transform}
+.enkidu-layout[data-drawer=open] nav,.enkidu-layout[data-dragging] nav{visibility:visible;transition-delay:0s}
+.enkidu-layout[data-dragging] nav,.enkidu-layout[data-dragging] .drawer-backdrop,.enkidu-layout[data-dragging] .fab{transition:none}
+.enkidu-layout>.drawer-backdrop{opacity:var(--dp,0);pointer-events:none;transition:opacity .3s ease}
+.enkidu-layout[data-drawer=open]>.drawer-backdrop,.enkidu-layout[data-dragging]>.drawer-backdrop{pointer-events:auto}
+.enkidu-layout[data-drawer]>.fab{display:grid;opacity:calc(1 - var(--dp,0));transition:opacity .3s ease,transform .1s ease;pointer-events:auto}
+.enkidu-layout[data-drawer=open]>.fab{pointer-events:none}
+body:has(.enkidu-layout[data-drawer=open]){overflow:hidden}
+}
+@keyframes fab-in{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:none}}
+@keyframes star-pop{0%{transform:scale(.6)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
+@keyframes task-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@keyframes task-out{from{opacity:1;transform:none;max-height:10rem}to{opacity:0;transform:translateX(1.5rem);max-height:0;padding-block:0;border-bottom-width:0}}
+@keyframes view-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes pop-in{from{opacity:0;transform:scale(.94) translateY(-4px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){*,::before,::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important;transition-delay:0s!important}}

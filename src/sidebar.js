@@ -47,36 +47,64 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {},
   const backdrop = document.createElement('div'); backdrop.className = 'drawer-backdrop'; layout.append(backdrop);
   const menu = aside.querySelector('details'), summary = aside.querySelector('summary'), nav = aside.querySelector('nav');
   const mobile = matchMedia('(max-width:700px)');
-  backdrop.onclick = () => { menu.open = false; };
-  let sw = null;
+  let drawerOpen = false;
+  const setDrawer = open => {
+    drawerOpen = open;
+    layout.dataset.drawer = open ? 'open' : 'closed';
+    layout.removeAttribute('data-dragging');
+    layout.style.setProperty('--dp', open ? '1' : '0');
+    summary.setAttribute('aria-expanded', String(open));
+  };
+  backdrop.onclick = () => setDrawer(false);
+  summary.addEventListener('click', e => { if (mobile.matches) { e.preventDefault(); setDrawer(!drawerOpen); } });
+  let drag = null;
+  const width = () => nav.offsetWidth || 1;
   document.addEventListener('touchstart', e => {
-    if (!mobile.matches || e.touches.length !== 1 || document.querySelector('dialog[open]')) { sw = null; return; }
-    const t = e.touches[0];
-    if (!menu.open && t.clientX <= 24) sw = {x: t.clientX, y: t.clientY, open: true};
-    else if (menu.open && nav.contains(e.target)) sw = {x: t.clientX, y: t.clientY, open: false};
-    else sw = null;
+    drag = null;
+    if (!mobile.matches || e.touches.length !== 1 || document.querySelector('dialog[open]')) return;
+    const t = e.touches[0], base = {x: t.clientX, y: t.clientY, live: false, p: 0, hist: [[t.clientX, performance.now()]]};
+    if (!drawerOpen && t.clientX <= 24) drag = {...base, p0: 0};
+    else if (drawerOpen && (nav.contains(e.target) || e.target === backdrop)) drag = {...base, p0: 1, p: 1};
   }, {passive: true});
   document.addEventListener('touchmove', e => {
-    if (!sw) return;
-    const t = e.touches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y;
-    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    if (sw.open && dx > 0) menu.open = true; else if (!sw.open && dx < 0) menu.open = false;
-    sw = null;
-  }, {passive: true});
-  document.addEventListener('touchend', () => { sw = null; }, {passive: true});
+    if (!drag) return;
+    const t = e.touches[0], dx = t.clientX - drag.x, dy = t.clientY - drag.y;
+    if (!drag.live) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (Math.abs(dy) > Math.abs(dx) || (drag.p0 === 0 ? dx < 0 : dx > 0)) { drag = null; return; }
+      drag.live = true; layout.setAttribute('data-dragging', '');
+    }
+    if (e.cancelable) e.preventDefault();
+    drag.p = Math.min(1, Math.max(0, drag.p0 + dx / width()));
+    layout.style.setProperty('--dp', drag.p.toFixed(3));
+    drag.hist.push([t.clientX, performance.now()]); if (drag.hist.length > 6) drag.hist.shift();
+  }, {passive: false});
+  const endDrag = () => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (!d.live) return;
+    const a = d.hist[0], b = d.hist[d.hist.length - 1], v = b[1] > a[1] ? (b[0] - a[0]) / (b[1] - a[1]) : 0;
+    setDrawer(Math.abs(v) > 0.35 ? v > 0 : d.p > 0.5);
+  };
+  document.addEventListener('touchend', endDrag, {passive: true});
+  document.addEventListener('touchcancel', endDrag, {passive: true});
   const key = 'enkidu-sidebar-collapsed';
   let collapsed = false;
   try { collapsed = localStorage.getItem(key) === '1'; } catch {}
-  const sync = () => { menu.open = !mobile.matches && !collapsed; layout.toggleAttribute('data-collapsed', !mobile.matches && collapsed); };
+  const sync = () => {
+    if (mobile.matches) { menu.open = true; layout.removeAttribute('data-collapsed'); setDrawer(false); }
+    else { layout.removeAttribute('data-drawer'); layout.removeAttribute('data-dragging'); layout.style.removeProperty('--dp'); summary.removeAttribute('aria-expanded'); menu.open = !collapsed; layout.toggleAttribute('data-collapsed', collapsed); }
+  };
   sync(); mobile.addEventListener('change', sync);
   menu.addEventListener('toggle', () => {
-    if (mobile.matches) return;
+    if (mobile.matches) { if (!menu.open) menu.open = true; return; }
     collapsed = !menu.open;
     layout.toggleAttribute('data-collapsed', collapsed);
     try { localStorage.setItem(key, collapsed ? '1' : '0'); } catch {}
   });
+  nav.addEventListener('click', e => { if (mobile.matches && drawerOpen && e.target.closest('button') && !e.target.closest('.fold-toggle,.more-toggle')) setDrawer(false); });
   aside.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && mobile.matches && menu.open) { menu.open = false; summary.focus(); }
+    if (e.key === 'Escape' && mobile.matches && drawerOpen) { setDrawer(false); summary.focus(); }
   });
   aside.querySelector('.settings-btn').onclick = () => { const settings = document.getElementById('settings'); if (settings && !settings.open) settings.showModal(); };
   const picker = document.createElement('dialog');
@@ -146,7 +174,7 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {},
       const addTask = document.createElement('button');
       addTask.type = 'button'; addTask.className = 'add-task';
       addTask.innerHTML = `<span class='ico' aria-hidden='true'>${icon('plus')}</span><span class='name'>Přidat úkol</span>`;
-      addTask.onclick = () => { if (mobile.matches) { menu.open = false; summary.focus(); } onAddTask(); };
+      addTask.onclick = () => { if (mobile.matches) { setDrawer(false); summary.focus(); } onAddTask(); };
       nav.append(addTask);
       const starBtn = (fk, label) => {
         const on = isFav(fk, label), txt = (on ? 'Odebrat z oblíbených: ' : 'Přidat do oblíbených: ') + label;
@@ -167,11 +195,11 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {},
         if (kind === 'inbox') button.dataset.drop = 'inbox';
         else if (kind === 'today') button.dataset.drop = 'today';
         else if (kind === 'label') { button.dataset.drop = 'label'; button.dataset.name = label; }
-        button.onclick = () => { view = {kind,label}; if (mobile.matches) { menu.open = false; summary.focus(); } onChange(); };
+        button.onclick = () => { view = {kind,label}; if (mobile.matches) { setDrawer(false); summary.focus(); } onChange(); };
         if (kind === 'filter') {
           const frow = document.createElement('div'); frow.className = 'proj-row'; if (node?.id) { frow.draggable = true; frow.dataset.drag = 'filter'; frow.dataset.id = node.id; frow.dataset.drop = 'filter'; }
           const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'fold-toggle'; edit.append(iconNode('pencil'));
-          edit.setAttribute('aria-label', 'Upravit filtr ' + label); edit.onclick = () => { if (mobile.matches) { menu.open = false; summary.focus(); } filterActions.edit?.(label); };
+          edit.setAttribute('aria-label', 'Upravit filtr ' + label); edit.onclick = () => { if (mobile.matches) { setDrawer(false); summary.focus(); } filterActions.edit?.(label); };
           frow.append(button, starBtn('f', label), edit); nav.append(frow); return;
         }
         if (kind === 'label') { const lrow = document.createElement('div'); lrow.className = 'proj-row'; lrow.append(button, starBtn('t', label)); nav.append(lrow); return; }
@@ -195,7 +223,7 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {},
       const head = document.createElement('div'), title = document.createElement('h2'), plus = document.createElement('button');
       head.className = 'project-head'; title.textContent = 'Projekty';
       plus.type = 'button'; plus.append(iconNode('plus')); plus.setAttribute('aria-label', 'Přidat projekt');
-      plus.onclick = () => { if (mobile.matches) { menu.open = false; summary.focus(); } onAddProject(); };
+      plus.onclick = () => { if (mobile.matches) { setDrawer(false); summary.focus(); } onAddProject(); };
       head.append(title, plus); nav.append(head);
       tree.forEach(node => add('project', node.name, iconName(icons[node.name]), open.filter(t=>t.project===node.name).length, node));
       const lhead = document.createElement('div'), ltitle = document.createElement('h2');
@@ -207,12 +235,12 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {},
       const fhead = document.createElement('div'), ftitle = document.createElement('h2'), fplus = document.createElement('button');
       fhead.className = 'project-head'; ftitle.textContent = 'Filtry';
       fplus.type = 'button'; fplus.append(iconNode('plus')); fplus.setAttribute('aria-label', 'Přidat filtr');
-      fplus.onclick = () => { if (mobile.matches) { menu.open = false; summary.focus(); } filterActions.add?.(); };
+      fplus.onclick = () => { if (mobile.matches) { setDrawer(false); summary.focus(); } filterActions.add?.(); };
       fhead.append(ftitle, fplus); nav.append(fhead);
       const favF = filters.filter(f => isFav('f', f.name) || (view.kind === 'filter' && view.label === f.name)), hasFavF = filters.some(f => isFav('f', f.name));
       (hasFavF && !showAllFilters ? favF : filters).forEach(f => add('filter', f.name, 'filter', 0, {id: f.id}));
       if (hasFavF && filters.length > favF.length) nav.append(moreBtn(showAllFilters ? 'Skrýt ostatní filtry' : `Všechny filtry (${filters.length})`, () => { showAllFilters = !showAllFilters; onChange(); }));
-      if (focused && menu.open) nav.querySelector('[aria-current]')?.focus();
+      if (focused && (!mobile.matches || drawerOpen)) nav.querySelector('[aria-current]')?.focus();
     }
   };
 }
