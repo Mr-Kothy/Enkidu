@@ -54,13 +54,21 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {})
       const today = dayKey(), open = tasks.filter(t => !t.done), icons = loadIcons();
       const projects = [...new Set([...tasks.map(t=>t.project), ...saved].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'cs'));
       if (view.kind==='project' && !projects.includes(view.label)) view = {kind:'inbox',label:'Inbox'};
+      const labelMap = new Map();
+      for (const t of tasks) for (const raw of t.tags || []) {
+        const name = String(raw).replace(/^@/, '').trim(); if (!name) continue;
+        const k = name.toLocaleLowerCase('cs'), entry = labelMap.get(k) || {name, count: 0};
+        if (!t.done) entry.count++; labelMap.set(k, entry);
+      }
+      const labels = [...labelMap.values()].sort((a,b)=>a.name.localeCompare(b.name,'cs'));
+      if (view.kind==='label' && !labelMap.has(view.label.toLocaleLowerCase('cs'))) view = {kind:'inbox',label:'Inbox'};
       heading.replaceChildren();
       if (view.kind === 'project') {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'title-icon';
         b.textContent = icons[view.label] || '#'; b.setAttribute('aria-label', 'Změnit ikonu projektu'); b.onclick = () => openPicker(view.label);
         heading.append(b);
       }
-      heading.append(view.label);
+      heading.append(view.kind === 'label' ? '@' + view.label : view.label);
       nav.replaceChildren();
       const addTask = document.createElement('button');
       addTask.type = 'button'; addTask.className = 'add-task';
@@ -77,6 +85,7 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {})
         button.onclick = () => { view = {kind,label}; if (mobile.matches) { menu.open = false; summary.focus(); } onChange(); };
         nav.append(button);
       };
+      add('search','Hledat','⌕',0);
       add('inbox','Inbox','▤',open.filter(t=>!t.project).length);
       add('today','Dnes','◉',open.filter(t=>t.day && t.day<=today).length);
       add('upcoming','Nadcházející','↗',0);
@@ -87,6 +96,9 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {})
       plus.onclick = () => { if (mobile.matches) { menu.open = false; summary.focus(); } onAddProject(); };
       head.append(title, plus); nav.append(head);
       projects.forEach(label => add('project', label, icons[label] || '#', open.filter(t=>t.project===label).length));
+      const lhead = document.createElement('div'), ltitle = document.createElement('h2');
+      lhead.className = 'project-head'; ltitle.textContent = 'Štítky'; lhead.append(ltitle); nav.append(lhead);
+      labels.forEach(l => add('label', l.name, '🏷', l.count));
       if (focused && menu.open) nav.querySelector('[aria-current]')?.focus();
     }
   };
@@ -103,5 +115,7 @@ export function taskGroups(tasks, view, today=dayKey(), sections=[]) {
     const extra=[...new Set(base.map(t=>t.section).filter(s=>s&&!known.includes(s)))].sort((a,b)=>a.localeCompare(b,'cs'));
     return [group('',base.filter(t=>!t.section)),...[...known,...extra].map(name=>group(name,base.filter(t=>t.section===name),true))];
   }
+  if(view.kind==='label'){const k=view.label.toLocaleLowerCase('cs');return [group('',open.filter(t=>(t.tags||[]).some(x=>String(x).replace(/^@/,'').trim().toLocaleLowerCase('cs')===k)))];}
+  if(view.kind==='search') return [];
   return [group('',open.filter(t=>!t.project))];
 }

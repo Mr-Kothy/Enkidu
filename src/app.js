@@ -3,6 +3,7 @@ import {openTasks,tasksOperation,listProjects,addProject,listSections} from './s
 import {dayKey,sidebar,taskGroups} from './sidebar.js';
 import {taskDetail} from './task-detail.js';
 import {projectDialog} from './project-dialog.js';
+import {runFilter,FilterError} from './filter.js';
 const get=id=>document.getElementById(id);
 const form=get('add'), quick=get('quick'), status=get('status'), list=get('tasks'), composer=get('composer');
 const fields=['title','day','project'];
@@ -10,7 +11,15 @@ const report=()=>{status.textContent='Úložiště se nepodařilo načíst nebo 
 const FOLD='enkidu-folded';
 let tasks=[], projectNames=[], sectionList=[], openProject, folded=new Set();
 try{const raw=JSON.parse(localStorage.getItem(FOLD));if(Array.isArray(raw))folded=new Set(raw.filter(x=>typeof x==='string'));}catch{}
-const side=sidebar(()=>{fillDraft();render();},()=>openProject?.(),()=>{composer.open=true;quick.focus();});
+const css=document.createElement('style');
+css.textContent="#search-box{margin:0 0 1rem}#search-box p{margin:.4rem 0 0;color:var(--muted);font-size:.85rem}#tasks[data-view=search]:empty::after{content:none}";
+document.head.append(css);
+const searchBox=document.createElement('div');searchBox.id='search-box';searchBox.hidden=true;
+searchBox.innerHTML=`<input type='search' aria-label='Hledat úkoly' placeholder='Hledej text nebo filtr, např. p1 & @auto' autocomplete='off'><p role='status'></p>`;
+list.before(searchBox);
+const searchInput=searchBox.querySelector('input'), searchHint=searchBox.querySelector('p');
+searchInput.addEventListener('input',()=>render());
+const side=sidebar(()=>{fillDraft();render();if(side.current().kind==='search')searchInput.focus();},()=>openProject?.(),()=>{composer.open=true;quick.focus();});
 function fillDraft(){
  const draft=parseQuickAdd(quick.value), view=side.current();
  if(!draft.day&&view.kind==='today')draft.day=dayKey();
@@ -52,10 +61,24 @@ function dayInfo(day,today){
  return {text,state:day<today?'overdue':day===today?'today':''};
 }
 function chip(className,text){const el=document.createElement('span');el.className=className;el.textContent=text;return el;}
+function searchGroups(today){
+ const q=searchInput.value.trim();searchHint.textContent='';
+ if(!q)return [];
+ try{
+  const lists=runFilter(q,tasks,{today});
+  return lists.map((rows,i)=>({label:lists.length>1?`Seznam ${i+1}`:'',rows}));
+ }catch(e){
+  if(!(e instanceof FilterError))throw e;
+  if(/[&|!(),@#\/]/.test(q)){searchHint.textContent=e.message;return [];}
+  return [{label:'',rows:runFilter('search: '+q,tasks,{today})[0]}];
+ }
+}
 function render(focusKey){
  side.refresh(tasks,projectNames);
  const view=side.current(), today=dayKey();
- const groups=taskGroups(tasks,view,today,sectionList).filter(group=>group.rows.length||group.keepEmpty);
+ searchBox.hidden=view.kind!=='search';list.dataset.view=view.kind;
+ const groups=(view.kind==='search'?searchGroups(today):taskGroups(tasks,view,today,sectionList)).filter(group=>group.rows.length||group.keepEmpty);
+ if(view.kind==='search'&&searchInput.value.trim()&&!groups.length&&!searchHint.textContent)searchHint.textContent='Nic nenalezeno.';
  const progress=new Map(), names=new Map(tasks.map(t=>[t.id,t.title]));
  for(const t of tasks){if(!t.parentId)continue;const p=progress.get(t.parentId)||{done:0,total:0};p.total++;if(t.done)p.done++;progress.set(t.parentId,p);}
  list.replaceChildren();
