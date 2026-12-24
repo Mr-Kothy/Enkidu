@@ -1,4 +1,4 @@
-const FAV='enkidu-favorites', COL='enkidu-colors', CAL='enkidu-calendars', TT='enkidu-tasktimes', NAMES={[FAV]:'favorites',[COL]:'colors',[CAL]:'calendars',[TT]:'tasktimes'}, KEYS=[FAV,COL,CAL,TT];
+const FAV='enkidu-favorites', COL='enkidu-colors', CAL='enkidu-calendars', TT='enkidu-tasktimes', CV='enkidu-calview', NAMES={[FAV]:'favorites',[COL]:'colors',[CAL]:'calendars',[TT]:'tasktimes',[CV]:'calview'}, KEYS=[FAV,COL,CAL,TT,CV];
 let cloud=null, timer=0;
 const read=k=>{try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}};
 const raw=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
@@ -14,6 +14,13 @@ export function getCalConfig(){const v=read(CAL);return {list:Array.isArray(v.li
 export function setCalConfig(c){write(CAL,{list:c.list||[],proxy:c.proxy||''});}
 export function getSlot(id){const v=read(TT)[String(id)];return v&&typeof v==='object'?v:null;}
 export function setSlot(id,slot){const all=read(TT),k=String(id);if(slot&&(slot.time||slot.dur))all[k]={time:slot.time||'',dur:slot.dur||0};else delete all[k];write(TT,all);}
+const CVD={days:7,from:'week',start:8,end:24,only:true,hours:0,dur:90};
+export function getCalView(){
+ const v=read(CV),n=(x,a,b,d)=>{x=Number(x);return Number.isFinite(x)?Math.min(b,Math.max(a,Math.round(x))):d;};
+ const start=n(v.start,0,23,CVD.start),end=n(v.end,start+1,24,CVD.end);
+ return {days:v.days===5?5:7,from:v.from==='today'?'today':'week',start,end,only:v.only===undefined?CVD.only:!!v.only,hours:[6,8,10,12,14].includes(Number(v.hours))?Number(v.hours):0,dur:[15,30,45,60,90,120].includes(Number(v.dur))?Number(v.dur):CVD.dur};
+}
+export function setCalView(patch){write(CV,{...getCalView(),...patch});document.dispatchEvent(new CustomEvent('enkidu:calview'));}
 export async function bindCloud(api){
  try{
   const remote=await api.load();

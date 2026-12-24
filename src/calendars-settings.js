@@ -1,4 +1,4 @@
-import {COLORS} from './prefs.js';
+import {COLORS,getCalView,setCalView} from './prefs.js';
 const api=()=>window.enkiduCalendars;
 const projectNames=()=>{
  const a=window.enkidu;let names=[];
@@ -60,6 +60,25 @@ function build(){
   pane.append(el('p','set-note','Přidej odkaz na kalendář (u iCloudu: Sdílet kalendář → Veřejný kalendář → zkopíruj odkaz, může být webcal://). Události se jen zobrazují, nic se do kalendáře nezapisuje. Každý kalendář patří pod jeden projekt.'));
   const dn=document.querySelector('.cal-toggle input[data-done]');
   if(dn){const dl=el('label','set-check');const dc=el('input');dc.type='checkbox';dc.checked=dn.checked;dc.onchange=()=>{dn.checked=dc.checked;dn.dispatchEvent(new Event('change',{bubbles:true}));};dl.append(dc,document.createTextNode('Zobrazovat v kalendáři i hotové úkoly'));pane.append(dl);}
+  {
+   const v=getCalView(),sec=el('div','cal-card');sec.append(el('h3','','Týdenní pohled'));
+   const mkSel=(opts,val,on)=>{const s=document.createElement('select');for(const [x,t] of opts){const o=document.createElement('option');o.value=String(x);o.textContent=t;s.append(o);}s.value=String(val);s.onchange=()=>on(s.value);return s;};
+   const row=(label,ctrl)=>{const l=el('label','cal-field');l.append(document.createTextNode(label),ctrl);return l;};
+   const hrs=(a,b)=>{const out=[];for(let h=a;h<=b;h++)out.push([h,h===24?'Půlnoc':String(h).padStart(2,'0')+':00']);return out;};
+   sec.append(
+    row('Dnů v týdnu',mkSel([[7,'7 dní'],[5,'5 dní (po–pá)']],v.days,x=>setCalView({days:Number(x)}))),
+    row('Týden začíná',mkSel([['week','v pondělí'],['today','dnešním nebo vybraným dnem']],v.from,x=>setCalView({from:x}))),
+    row('Den začíná v',mkSel(hrs(0,23),v.start,x=>setCalView({start:Number(x)}))),
+    row('Den končí v',mkSel(hrs(1,24),v.end,x=>setCalView({end:Number(x)})))
+   );
+   const ol=el('label','set-check');const oc=el('input');oc.type='checkbox';oc.checked=v.only;oc.onchange=()=>setCalView({only:oc.checked});ol.append(oc,document.createTextNode('Zobrazovat jen hodiny od začátku do konce dne'));sec.append(ol);
+   sec.append(
+    row('Viditelných hodin najednou',mkSel([[0,'výchozí výška'],[6,'6'],[8,'8'],[10,'10'],[12,'12'],[14,'14']],v.hours,x=>setCalView({hours:Number(x)}))),
+    row('Výchozí délka úkolu s časem',mkSel([[15,'15 minut'],[30,'30 minut'],[45,'45 minut'],[60,'60 minut'],[90,'90 minut'],[120,'120 minut']],v.dur,x=>setCalView({dur:Number(x)})))
+   );
+   sec.append(el('p','set-note','Úkoly s časem mimo zobrazené hodiny se v týdnu zobrazí v pruhu „celý den“ s časem.'));
+   pane.append(sec);
+  }
   const list=api().list();ids=list.map(c=>c.id).join();
   for(const c of list)pane.append(card(c));
   const form=el('form','cal-add-form');
