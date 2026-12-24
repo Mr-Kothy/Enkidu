@@ -1,7 +1,7 @@
 const url='https://tikcnxxdngoydiqaphyq.supabase.co';
 const key='sb_publishable_5MN1irviwe6ABTtPX_4XdQ_Sl-A164_';
 let client, user;
-function local(){return new Promise((resolve,reject)=>{const r=indexedDB.open('enkidu',1);r.onupgradeneeded=()=>r.result.createObjectStore('tasks',{keyPath:'id',autoIncrement:true});r.onerror=()=>reject(r.error);r.onsuccess=()=>resolve(r.result);});}
+function local(){return new Promise((resolve,reject)=>{const r=indexedDB.open('enkidu',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('tasks'))d.createObjectStore('tasks',{keyPath:'id',autoIncrement:true});if(!d.objectStoreNames.contains('projects'))d.createObjectStore('projects',{keyPath:'name'});};r.onerror=()=>reject(r.error);r.onsuccess=()=>resolve(r.result);});}
 function transaction(db,mode,action){return new Promise((resolve,reject)=>{const tx=db.transaction('tasks',mode), r=action(tx.objectStore('tasks'));tx.oncomplete=()=>resolve(r.result);tx.onabort=()=>reject(tx.error);});}
 function checked(result){if(result.error)throw result.error;return result.data;}
 function toRow(t,id){return {id,user_id:user.id,title:t.title,scheduled_day:t.day||null,project:t.project||'',body_markdown:t.bodyMarkdown||'',done:!!t.done,tags:t.tags??[],priority:t.priority??4};}
@@ -44,4 +44,12 @@ export async function tasksOperation(db,mode,action){
   async getAll(){const all=[];for(let start=0;;start+=500){const batch=checked(await client.from('enkidu_tasks').select('id,title,scheduled_day,project,body_markdown,done,tags,priority').eq('user_id',user.id).order('id').range(start,start+499));all.push(...batch.map(fromRow));if(batch.length<500)return all;}},
   async put(t){const id=t.id??crypto.randomUUID();checked(await client.from('enkidu_tasks').upsert(toRow(t,id),{onConflict:'user_id,id'}));return id;}
  });
+}
+export async function listProjects(db){
+ if(db.cloud){const rows=checked(await client.from('enkidu_projects').select('name').eq('user_id',user.id).order('name'));return rows.map(r=>r.name);}
+ return new Promise((resolve,reject)=>{const tx=db.transaction('projects','readonly'),r=tx.objectStore('projects').getAllKeys();tx.oncomplete=()=>resolve(r.result);tx.onabort=()=>reject(tx.error);});
+}
+export async function addProject(db,name){
+ if(db.cloud){checked(await client.from('enkidu_projects').upsert({user_id:user.id,name},{onConflict:'user_id,name',ignoreDuplicates:true}));return;}
+ return new Promise((resolve,reject)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put({name});tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);});
 }

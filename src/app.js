@@ -1,13 +1,14 @@
 import {parseQuickAdd} from './quick-add.js';
-import {openTasks,tasksOperation} from './storage.js';
+import {openTasks,tasksOperation,listProjects,addProject} from './storage.js';
 import {dayKey,sidebar,taskGroups} from './sidebar.js';
 import {taskDetail} from './task-detail.js';
+import {projectDialog} from './project-dialog.js';
 const get=id=>document.getElementById(id);
 const form=get('add'), quick=get('quick'), status=get('status'), list=get('tasks'), composer=get('composer');
 const fields=['title','day','project'];
 const report=()=>{status.textContent='Úložiště se nepodařilo načíst nebo zapsat.';};
-let tasks=[];
-const side=sidebar(()=>{fillDraft();render();});
+let tasks=[], projectNames=[], openProject;
+const side=sidebar(()=>{fillDraft();render();},()=>openProject?.());
 function fillDraft(){
  const draft=parseQuickAdd(quick.value), view=side.current();
  if(!draft.day&&view.kind==='today')draft.day=dayKey();
@@ -24,8 +25,14 @@ let db;
 const save=task=>tasksOperation(db,'readwrite',s=>s.put(task));
 async function update(task){await save(task);tasks=tasks.map(t=>t.id===task.id?task:t);render();}
 const detail=taskDetail(async task=>{await update(task);status.textContent='Změny uloženy.';});
+openProject=projectDialog(async name=>{
+ if(!db)throw new Error('Úložiště není připravené.');
+ await addProject(db,name);
+ if(!projectNames.includes(name))projectNames.push(name);
+ render();
+});
 function render(){
- side.refresh(tasks);
+ side.refresh(tasks,projectNames);
  const groups=taskGroups(tasks,side.current()).filter(group=>group.rows.length);
  list.replaceChildren();
  for(const {label:groupLabel,rows} of groups){
@@ -43,7 +50,9 @@ function render(){
  }
 }
 try{
- db=await openTasks();tasks=(await tasksOperation(db,'readonly',s=>s.getAll())).reverse();render();fillDraft();
+ db=await openTasks();tasks=(await tasksOperation(db,'readonly',s=>s.getAll())).reverse();
+ try{projectNames=await listProjects(db);}catch{status.textContent='Seznam projektů se nepodařilo načíst.';}
+ render();fillDraft();
  form.addEventListener('submit',async()=>{
   const task=Object.fromEntries(fields.map(key=>[key,get(key).value.trim()]));if(!task.title)return;
   const button=form.querySelector('button');button.disabled=true;

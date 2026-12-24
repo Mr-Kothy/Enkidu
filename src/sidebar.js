@@ -1,9 +1,9 @@
 export const dayKey = (date = new Date()) => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, '0')).join('-');
-export function sidebar(onChange) {
+export function sidebar(onChange, onAddProject = () => {}) {
   const main = document.querySelector('main'), heading = main.querySelector('h1');
   const layout = document.createElement('div'), aside = document.createElement('aside'), css = document.createElement('style');
   layout.className = 'enkidu-layout';
-  css.textContent = `.enkidu-layout{display:grid;grid-template-columns:14rem minmax(0,1fr);max-width:66rem;margin:auto}.enkidu-layout[data-collapsed]{grid-template-columns:3rem minmax(0,1fr)}.enkidu-layout aside{padding:1rem;border-inline-end:1px solid var(--line,#ddd)}.enkidu-layout[data-collapsed] aside{padding-inline:.5rem}.enkidu-layout main{width:100%;margin:0}.enkidu-layout summary{cursor:pointer;list-style:none;padding:.25rem}.enkidu-layout summary::-webkit-details-marker{display:none}.enkidu-layout nav{display:grid;gap:.3rem;margin-top:.7rem}.enkidu-layout nav button{text-align:start;border:0;border-radius:.4rem;background:transparent;color:inherit;overflow-wrap:anywhere}.enkidu-layout nav button[aria-current]{background:color-mix(in srgb,var(--accent,#5542b0) 20%,transparent)}.enkidu-layout nav h2{font-size:.85rem;margin:.75rem 0 0}@media(max-width:700px){.enkidu-layout,.enkidu-layout[data-collapsed]{grid-template-columns:1fr}.enkidu-layout aside{position:relative;z-index:2;border-inline-end:0;border-bottom:1px solid var(--line,#ddd);padding:.5rem 1rem}.enkidu-layout nav{position:absolute;inset-inline-start:0;top:100%;width:min(18rem,100%);box-sizing:border-box;max-height:65vh;overflow:auto;margin:0;padding:1rem;background:Canvas;color:CanvasText;border:1px solid var(--line,#ddd)}}`;
+  css.textContent = `.enkidu-layout{display:grid;grid-template-columns:14rem minmax(0,1fr);max-width:66rem;margin:auto}.enkidu-layout[data-collapsed]{grid-template-columns:3rem minmax(0,1fr)}.enkidu-layout aside{padding:1rem;border-inline-end:1px solid var(--line,#ddd)}.enkidu-layout[data-collapsed] aside{padding-inline:.5rem}.enkidu-layout main{width:100%;margin:0}.enkidu-layout summary{cursor:pointer;list-style:none;padding:.25rem}.enkidu-layout summary::-webkit-details-marker{display:none}.enkidu-layout nav{display:grid;gap:.3rem;margin-top:.7rem}.enkidu-layout nav button{text-align:start;border:0;border-radius:.4rem;background:transparent;color:inherit;overflow-wrap:anywhere}.enkidu-layout nav button[aria-current]{background:color-mix(in srgb,var(--accent,#5542b0) 20%,transparent)}.enkidu-layout nav h2{font-size:.85rem;margin:0}.enkidu-layout .project-head{display:flex;align-items:center;justify-content:space-between;margin-top:.75rem}.enkidu-layout .project-head button{text-align:center;min-width:2rem}@media(max-width:700px){.enkidu-layout,.enkidu-layout[data-collapsed]{grid-template-columns:1fr}.enkidu-layout aside{position:relative;z-index:2;border-inline-end:0;border-bottom:1px solid var(--line,#ddd);padding:.5rem 1rem}.enkidu-layout nav{position:absolute;inset-inline-start:0;top:100%;width:min(18rem,100%);box-sizing:border-box;max-height:65vh;overflow:auto;margin:0;padding:1rem;background:Canvas;color:CanvasText;border:1px solid var(--line,#ddd)}}`;
   document.head.append(css);
   aside.innerHTML = '<details><summary aria-label="Levá navigace"><span aria-hidden="true">☰</span></summary><nav aria-label="Pohledy úkolů"></nav></details>';
   main.before(layout); layout.append(aside,main);
@@ -26,9 +26,9 @@ export function sidebar(onChange) {
   let view = {kind:'inbox',label:'Inbox'};
   return {
     current: () => view,
-    refresh(tasks) {
+    refresh(tasks, saved = []) {
       const focused = nav.contains(document.activeElement);
-      const projects = [...new Set(tasks.map(t=>t.project).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'cs'));
+      const projects = [...new Set([...tasks.map(t=>t.project), ...saved].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'cs'));
       if(view.kind==='project'&&!projects.includes(view.label)) view={kind:'inbox',label:'Inbox'};
       heading.textContent=view.label; nav.replaceChildren();
       const add=(kind,label)=>{
@@ -37,7 +37,11 @@ export function sidebar(onChange) {
         button.onclick=()=>{view={kind,label}; if(mobile.matches){menu.open=false;summary.focus();} onChange();}; nav.append(button);
       };
       add('inbox','Inbox'); add('today','Dnes'); add('upcoming','Nadcházející'); add('done','Hotové');
-      if(projects.length){const title=document.createElement('h2');title.textContent='Projekty';nav.append(title);projects.forEach(label=>add('project',label));}
+      const head=document.createElement('div'), title=document.createElement('h2'), plus=document.createElement('button');
+      head.className='project-head'; title.textContent='Projekty';
+      plus.type='button'; plus.textContent='+'; plus.setAttribute('aria-label','Přidat projekt');
+      plus.onclick=()=>{if(mobile.matches){menu.open=false;summary.focus();}onAddProject();};
+      head.append(title,plus); nav.append(head); projects.forEach(label=>add('project',label));
       if(focused&&menu.open) nav.querySelector('[aria-current]')?.focus();
     }
   };
