@@ -5,7 +5,7 @@ const readUi=()=>{try{const v=JSON.parse(localStorage.getItem(UI)||'{}');return 
 function applyUi(u){
  const r=document.documentElement;
  if(u.density)r.dataset.density=u.density;else delete r.dataset.density;
- if(u.font&&u.font!==100)r.style.fontSize=u.font+'%';else r.style.removeProperty('font-size');
+ {const f=u.font??85;if(f!==100)r.style.fontSize=f+'%';else r.style.removeProperty('font-size');}
  if(u.accent)r.style.setProperty('--accent',u.accent);else r.style.removeProperty('--accent');
  if(u.motion==='reduce')r.dataset.motion='reduce';else delete r.dataset.motion;
 }
@@ -57,7 +57,7 @@ if(dlg&&foot){
  };
  g.append(selectRow('Hustota seznamu',[['Pohodlná','comfortable'],['Kompaktní','compact']],ui.density||'comfortable',v=>{const u=readUi();if(v==='comfortable')delete u.density;else u.density=v;saveUi(u);}));
  const FONTS=[75,85,100,112,125],nearestFont=n=>FONTS.reduce((a,b)=>Math.abs(b-n)<Math.abs(a-n)?b:a,100);
- g.append(selectRow('Velikost písma',[['Nejmenší',75],['Normální',85],['Velká',100],['Větší',112],['Největší',125]],nearestFont(ui.font||100),v=>{const u=readUi();if(Number(v)===100)delete u.font;else u.font=Number(v);saveUi(u);}));
+ g.append(selectRow('Velikost písma',[['Nejmenší',75],['Normální',85],['Velká',100],['Větší',112],['Největší',125]],nearestFont(ui.font??85),v=>{const u=readUi();u.font=Number(v);saveUi(u);}));
  const accRow=el('div',undefined,'set-row');accRow.append(el('span','Zvýrazňovací barva'));
  const sw=el('div',undefined,'set-swatches');
  const markAcc=()=>{const cur=readUi().accent||'';sw.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.c||'')===cur)));};

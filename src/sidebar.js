@@ -1,7 +1,11 @@
 import {orderRows} from './dnd.js';
 import {icon,iconNode,PROJECT_ICONS,LEGACY_ICONS} from './icons.js';
-import {COLORS,getColor,setColor,isFav,toggleFav} from './prefs.js';
+import {COLORS,getColor,setColor,isFav} from './prefs.js';
 export const dayKey = (date = new Date()) => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+export function nextWeekRange(today = dayKey()) {
+  const [y, m, d] = today.split('-').map(Number), dow = (new Date(y, m - 1, d).getDay() + 6) % 7;
+  return [dayKey(new Date(y, m - 1, d + 7 - dow)), dayKey(new Date(y, m - 1, d + 13 - dow))];
+}
 const iconName = v => PROJECT_ICONS.includes(v) ? v : (LEGACY_ICONS[v] || 'hash');
 const ICON_KEY = 'enkidu-project-icons';
 function loadIcons() {
@@ -32,6 +36,11 @@ export function projectTree(rows, folded = new Set()) {
 }
 const FOLD_KEY = 'enkidu-project-folded';
 function loadFolded() { try { const raw = JSON.parse(localStorage.getItem(FOLD_KEY)); return new Set(Array.isArray(raw) ? raw.filter(x => typeof x === 'string') : []); } catch { return new Set(); } }
+const SEC_KEY = 'enkidu-nav-order', SEC_DEFAULT = ['favorites', 'projects', 'labels', 'filters'];
+function secOrder() {
+  let saved = []; try { const a = JSON.parse(localStorage.getItem(SEC_KEY)); if (Array.isArray(a)) saved = a.filter(x => SEC_DEFAULT.includes(x)); } catch {}
+  return [...new Set([...saved, ...SEC_DEFAULT])];
+}
 export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {}, filterActions = {}) {
   const main = document.querySelector('main'), heading = main.querySelector('h1');
   const layout = document.createElement('div'), aside = document.createElement('aside');
@@ -102,7 +111,7 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {},
     layout.toggleAttribute('data-collapsed', collapsed);
     try { localStorage.setItem(key, collapsed ? '1' : '0'); } catch {}
   });
-  nav.addEventListener('click', e => { if (mobile.matches && drawerOpen && e.target.closest('button') && !e.target.closest('.fold-toggle,.more-toggle')) setDrawer(false); });
+  nav.addEventListener('click', e => { if (mobile.matches && drawerOpen && e.target.closest('button') && !e.target.closest('.fold-toggle,.more-toggle,.more-btn')) setDrawer(false); });
   aside.addEventListener('keydown', e => {
     if (e.key === 'Escape' && mobile.matches && drawerOpen) { setDrawer(false); summary.focus(); }
   });
@@ -112,7 +121,7 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {},
   picker.innerHTML = `<div class='icon-grid'></div><div class='color-row'></div><button type='button' data-close>Zavřít</button>`;
   document.body.append(picker);
   const style = document.createElement('style');
-  style.textContent = '.proj-row{display:flex;align-items:center}.proj-row>button:not(.fold-toggle){flex:1;min-width:0}.fold-toggle,.fold-spacer{flex:none;width:1.3rem;text-align:center}.fold-toggle{border:0!important;background:transparent!important;padding:0!important;color:var(--muted);transition:transform .15s}.fold-toggle[aria-expanded=false]{transform:rotate(-90deg)}';
+  style.textContent = '.proj-row{display:flex;align-items:center}.proj-row>button:not(.fold-toggle):not(.more-btn){flex:1;min-width:0}.fold-toggle,.fold-spacer{flex:none;width:1.3rem;text-align:center}.fold-toggle{border:0!important;background:transparent!important;padding:0!important;color:var(--muted);transition:transform .15s}.fold-toggle[aria-expanded=false]{transform:rotate(-90deg)}.nav-sec{display:grid;gap:.1rem}.nav-sec[data-sec-drop=before]{box-shadow:0 -2px 0 var(--accent)}.nav-sec[data-sec-drop=after]{box-shadow:0 2px 0 var(--accent)}.nav-sec[data-sec-dragging]{opacity:.45}.nav-sec>.project-head[draggable=true]{cursor:grab}';
   document.head.append(style);
   picker.querySelector('[data-close]').onclick = () => picker.close();
   const openPicker = (kind, name) => {
@@ -132,13 +141,14 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {},
     }
     picker.showModal();
   };
-  let view = {kind:'inbox',label:'Inbox'}, showAllLabels = false, showAllFilters = false;
+  let view = {kind:'inbox',label:'Inbox'}, secDrag = null;
   return {
     current: () => view,
     select(kind, label) { view = {kind, label}; },
     refresh(tasks, saved = [], filters = []) {
       const focused = nav.contains(document.activeElement);
       const today = dayKey(), open = tasks.filter(t => !t.done), icons = loadIcons();
+      const [nwA, nwB] = nextWeekRange(today);
       const rowMap = new Map();
       for (const item of saved) { const row = typeof item === 'string' ? {name: item, parent: null, position: 0} : {name: item.name, parent: item.parent || null, position: item.position ?? 0}; if (row.name) rowMap.set(row.name, row); }
       for (const t of tasks) if (t.project && !rowMap.has(t.project)) rowMap.set(t.project, {name: t.project, parent: null, position: 0});
@@ -163,31 +173,12 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {},
         heading.append(b);
       }
       heading.append(view.kind === 'label' ? '@' + view.label : view.label);
-      if (view.kind === 'label' || view.kind === 'filter') {
-        const fk = view.kind === 'label' ? 't' : 'f', on = isFav(fk, view.label), txt = on ? 'Odebrat z oblíbených' : 'Přidat do oblíbených';
-        const st = document.createElement('button'); st.type = 'button'; st.className = 'title-icon'; st.append(iconNode('star'));
-        st.setAttribute('aria-pressed', String(on)); st.setAttribute('aria-label', txt); st.title = txt;
-        st.onclick = () => { toggleFav(fk, view.label); onChange(); };
-        heading.append(st);
-      }
       nav.replaceChildren();
-      const addTask = document.createElement('button');
-      addTask.type = 'button'; addTask.className = 'add-task';
-      addTask.innerHTML = `<span class='ico' aria-hidden='true'>${icon('plus')}</span><span class='name'>Přidat úkol</span>`;
-      addTask.onclick = () => { if (mobile.matches) { setDrawer(false); summary.focus(); } onAddTask(); };
-      nav.append(addTask);
-      const starBtn = (fk, label) => {
-        const on = isFav(fk, label), txt = (on ? 'Odebrat z oblíbených: ' : 'Přidat do oblíbených: ') + label;
-        const st = document.createElement('button'); st.type = 'button'; st.className = 'fold-toggle star'; st.append(iconNode('star'));
-        st.setAttribute('aria-pressed', String(on)); st.setAttribute('aria-label', txt); st.title = txt;
-        st.onclick = () => { toggleFav(fk, label); onChange(); };
-        return st;
-      };
-      const moreBtn = (text, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'more-toggle'; b.textContent = text; b.onclick = fn; return b; };
-      const add = (kind, label, icon, count, node) => {
+      const closeDrawer = () => { if (mobile.matches) { setDrawer(false); summary.focus(); } };
+      const add = (kind, label, ic, count, node, host = nav) => {
         const button = document.createElement('button'); button.type = 'button';
         const ico = document.createElement('span'), name = document.createElement('span');
-        ico.className = 'ico'; ico.setAttribute('aria-hidden', 'true'); ico.append(iconNode(icon));
+        ico.className = 'ico'; ico.setAttribute('aria-hidden', 'true'); ico.append(iconNode(ic));
         const colKey = kind === 'project' ? 'p' : kind === 'label' ? 't' : '', colVal = colKey ? getColor(colKey, label) : ''; if (colVal) ico.style.color = colVal;
         name.className = 'name'; name.textContent = label; button.append(ico, name);
         if (count) { const c = document.createElement('span'); c.className = 'count'; c.textContent = count; button.append(c); }
@@ -195,17 +186,22 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {},
         if (kind === 'inbox') button.dataset.drop = 'inbox';
         else if (kind === 'today') button.dataset.drop = 'today';
         else if (kind === 'label') { button.dataset.drop = 'label'; button.dataset.name = label; }
-        button.onclick = () => { view = {kind,label}; if (mobile.matches) { setDrawer(false); summary.focus(); } onChange(); };
+        button.onclick = () => { view = {kind,label}; closeDrawer(); onChange(); };
+        const ctx = row => { row.dataset.ctx = kind; row.dataset.name = label; };
         if (kind === 'filter') {
-          const frow = document.createElement('div'); frow.className = 'proj-row'; if (node?.id) { frow.draggable = true; frow.dataset.drag = 'filter'; frow.dataset.id = node.id; frow.dataset.drop = 'filter'; }
+          const frow = document.createElement('div'); frow.className = 'proj-row'; ctx(frow); if (node?.id) { frow.draggable = true; frow.dataset.drag = 'filter'; frow.dataset.id = node.id; frow.dataset.drop = 'filter'; }
           const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'fold-toggle'; edit.append(iconNode('pencil'));
-          edit.setAttribute('aria-label', 'Upravit filtr ' + label); edit.onclick = () => { if (mobile.matches) { setDrawer(false); summary.focus(); } filterActions.edit?.(label); };
-          frow.append(button, starBtn('f', label), edit); nav.append(frow); return;
+          edit.setAttribute('aria-label', 'Upravit filtr ' + label); edit.onclick = () => { closeDrawer(); filterActions.edit?.(label); };
+          frow.append(button, edit); host.append(frow); return;
         }
-        if (kind === 'label') { const lrow = document.createElement('div'); lrow.className = 'proj-row'; lrow.append(button, starBtn('t', label)); nav.append(lrow); return; }
-        if (!node) { nav.append(button); return; }
+        if (kind === 'label') { const lrow = document.createElement('div'); lrow.className = 'proj-row'; ctx(lrow); lrow.append(button); host.append(lrow); return; }
+        if (!node) {
+          if (kind === 'project') { const prow = document.createElement('div'); prow.className = 'proj-row'; ctx(prow); prow.append(button); host.append(prow); }
+          else host.append(button);
+          return;
+        }
         const row = document.createElement('div'); row.className = 'proj-row'; row.style.paddingInlineStart = node.depth * 1 + 'rem';
-        row.draggable = true; row.dataset.drag = 'project'; row.dataset.id = label; row.dataset.drop = 'project'; row.dataset.name = label;
+        row.draggable = true; row.dataset.drag = 'project'; row.dataset.id = label; row.dataset.drop = 'project'; ctx(row);
         row.append(button);
         if (node.hasChildren) {
           const fold = document.createElement('button'); fold.type = 'button'; fold.className = 'fold-toggle'; fold.append(iconNode('chevron'));
@@ -213,33 +209,59 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {},
           fold.onclick = () => { const set = loadFolded(); if (node.folded) set.delete(label); else set.add(label); try { localStorage.setItem(FOLD_KEY, JSON.stringify([...set])); } catch {} onChange(); };
           row.append(fold);
         }
-        nav.append(row);
+        host.append(row);
       };
       add('search','Hledat','search',0);
       add('inbox','Inbox','inbox',open.filter(t=>!t.project).length);
       add('today','Dnes','today',open.filter(t=>t.day && t.day<=today).length);
+      add('nextweek','Další týden','week',open.filter(t=>t.day && t.day>=nwA && t.day<=nwB).length);
       add('upcoming','Nadcházející','upcoming',0);
       add('done','Hotové','done',0);
-      const head = document.createElement('div'), title = document.createElement('h2'), plus = document.createElement('button');
-      head.className = 'project-head'; title.textContent = 'Projekty';
-      plus.type = 'button'; plus.append(iconNode('plus')); plus.setAttribute('aria-label', 'Přidat projekt');
-      plus.onclick = () => { if (mobile.matches) { setDrawer(false); summary.focus(); } onAddProject(); };
-      head.append(title, plus); nav.append(head);
-      tree.forEach(node => add('project', node.name, iconName(icons[node.name]), open.filter(t=>t.project===node.name).length, node));
-      const lhead = document.createElement('div'), ltitle = document.createElement('h2');
-      lhead.className = 'project-head'; ltitle.textContent = 'Štítky'; lhead.append(ltitle); nav.append(lhead);
-      const isCurL = l => view.kind === 'label' && l.name.toLocaleLowerCase('cs') === view.label.toLocaleLowerCase('cs');
-      const favL = labels.filter(l => isFav('t', l.name) || isCurL(l)), hasFavL = labels.some(l => isFav('t', l.name));
-      (hasFavL && !showAllLabels ? favL : labels).forEach(l => add('label', l.name, 'tag', l.count));
-      if (hasFavL && labels.length > favL.length) nav.append(moreBtn(showAllLabels ? 'Skrýt ostatní štítky' : `Všechny štítky (${labels.length})`, () => { showAllLabels = !showAllLabels; onChange(); }));
-      const fhead = document.createElement('div'), ftitle = document.createElement('h2'), fplus = document.createElement('button');
-      fhead.className = 'project-head'; ftitle.textContent = 'Filtry';
-      fplus.type = 'button'; fplus.append(iconNode('plus')); fplus.setAttribute('aria-label', 'Přidat filtr');
-      fplus.onclick = () => { if (mobile.matches) { setDrawer(false); summary.focus(); } filterActions.add?.(); };
-      fhead.append(ftitle, fplus); nav.append(fhead);
-      const favF = filters.filter(f => isFav('f', f.name) || (view.kind === 'filter' && view.label === f.name)), hasFavF = filters.some(f => isFav('f', f.name));
-      (hasFavF && !showAllFilters ? favF : filters).forEach(f => add('filter', f.name, 'filter', 0, {id: f.id}));
-      if (hasFavF && filters.length > favF.length) nav.append(moreBtn(showAllFilters ? 'Skrýt ostatní filtry' : `Všechny filtry (${filters.length})`, () => { showAllFilters = !showAllFilters; onChange(); }));
+      add('all','Vše','layers',0);
+      const secs = new Map();
+      const section = (id, title, plus) => {
+        const sec = document.createElement('section'); sec.className = 'nav-sec'; sec.dataset.sec = id;
+        const head = document.createElement('div'), h = document.createElement('h2');
+        head.className = 'project-head'; h.textContent = title; head.append(h);
+        if (plus) {
+          const b = document.createElement('button'); b.type = 'button'; b.append(iconNode('plus')); b.setAttribute('aria-label', plus.label);
+          b.onclick = () => { closeDrawer(); plus.fn(); }; head.append(b);
+        }
+        head.draggable = true; head.title = 'Přetažením změníš pořadí sekcí';
+        head.addEventListener('dragstart', e => { secDrag = id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', 'enkidu-sec:' + id); sec.setAttribute('data-sec-dragging', ''); });
+        head.addEventListener('dragend', () => { secDrag = null; nav.querySelectorAll('[data-sec-dragging],[data-sec-drop]').forEach(n => { n.removeAttribute('data-sec-dragging'); n.removeAttribute('data-sec-drop'); }); });
+        sec.addEventListener('dragover', e => {
+          if (!secDrag || secDrag === id) return;
+          e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+          const r = sec.getBoundingClientRect();
+          nav.querySelectorAll('[data-sec-drop]').forEach(n => { if (n !== sec) n.removeAttribute('data-sec-drop'); });
+          sec.dataset.secDrop = e.clientY > r.top + r.height / 2 ? 'after' : 'before';
+        });
+        sec.addEventListener('dragleave', e => { if (!sec.contains(e.relatedTarget)) sec.removeAttribute('data-sec-drop'); });
+        sec.addEventListener('drop', e => {
+          if (!secDrag || secDrag === id) return;
+          e.preventDefault();
+          const after = sec.dataset.secDrop === 'after', order = secOrder().filter(x => x !== secDrag), at = order.indexOf(id) + (after ? 1 : 0);
+          order.splice(at, 0, secDrag);
+          try { localStorage.setItem(SEC_KEY, JSON.stringify(order)); } catch {}
+          secDrag = null; onChange();
+        });
+        sec.append(head); secs.set(id, sec); return sec;
+      };
+      const favP = tree.map(n => n.name).filter(n => isFav('p', n)), favL = labels.filter(l => isFav('t', l.name)), favF = filters.filter(f => isFav('f', f.name));
+      if (favP.length || favL.length || favF.length) {
+        const s = section('favorites', 'Oblíbené');
+        favP.forEach(n => add('project', n, iconName(icons[n]), open.filter(t => t.project === n).length, null, s));
+        favL.forEach(l => add('label', l.name, 'tag', l.count, null, s));
+        favF.forEach(f => add('filter', f.name, 'filter', 0, {id: f.id}, s));
+      }
+      const ps = section('projects', 'Projekty', {label: 'Přidat projekt', fn: () => onAddProject()});
+      tree.forEach(node => add('project', node.name, iconName(icons[node.name]), open.filter(t=>t.project===node.name).length, node, ps));
+      const ls = section('labels', 'Štítky');
+      labels.forEach(l => add('label', l.name, 'tag', l.count, null, ls));
+      const fs = section('filters', 'Filtry', {label: 'Přidat filtr', fn: () => filterActions.add?.()});
+      filters.forEach(f => add('filter', f.name, 'filter', 0, {id: f.id}, fs));
+      for (const id of secOrder()) if (secs.has(id)) nav.append(secs.get(id));
       if (focused && (!mobile.matches || drawerOpen)) nav.querySelector('[aria-current]')?.focus();
     }
   };
@@ -248,8 +270,10 @@ export function taskGroups(tasks, view, today=dayKey(), sections=[], projectRows
   const open=tasks.filter(t=>!t.done);
   const group=(label,rows,keepEmpty=false,drop=null,sortable=false)=>({label,rows,keepEmpty,drop,sortable});
   if(view.kind==='today') return [group('Po termínu',open.filter(t=>t.day&&t.day<today).sort((a,b)=>a.day.localeCompare(b.day))),group('Dnes',open.filter(t=>t.day===today))];
+  if(view.kind==='nextweek'){const [a,b]=nextWeekRange(today),rows=open.filter(t=>t.day&&t.day>=a&&t.day<=b);return [...new Set(rows.map(t=>t.day))].sort().map(day=>group(new Intl.DateTimeFormat('cs-CZ',{weekday:'long',day:'numeric',month:'long'}).format(new Date(day+'T12:00:00')),rows.filter(t=>t.day===day)));}
   if(view.kind==='upcoming') return [...new Set(open.filter(t=>t.day>today).map(t=>t.day))].sort().map(day=>group(new Intl.DateTimeFormat('cs-CZ',{dateStyle:'long'}).format(new Date(day+'T12:00:00')),open.filter(t=>t.day===day)));
   if(view.kind==='done') return [group('',tasks.filter(t=>t.done))];
+  if(view.kind==='all') return [group('Otevřené',open),group('Hotové',tasks.filter(t=>t.done))];
   if(view.kind==='project'){
     const base=open.filter(t=>t.project===view.label);
     const known=sections.filter(s=>s.project===view.label).sort((a,b)=>(a.position??0)-(b.position??0)).map(s=>s.name);
