@@ -1,11 +1,11 @@
 const url='https://tikcnxxdngoydiqaphyq.supabase.co';
 const key='sb_publishable_5MN1irviwe6ABTtPX_4XdQ_Sl-A164_';
 let client, user;
-function local(){return new Promise((resolve,reject)=>{const r=indexedDB.open('enkidu',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('tasks'))d.createObjectStore('tasks',{keyPath:'id',autoIncrement:true});if(!d.objectStoreNames.contains('projects'))d.createObjectStore('projects',{keyPath:'name'});};r.onerror=()=>reject(r.error);r.onsuccess=()=>resolve(r.result);});}
+function local(){return new Promise((resolve,reject)=>{const r=indexedDB.open('enkidu',3);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('tasks'))d.createObjectStore('tasks',{keyPath:'id',autoIncrement:true});if(!d.objectStoreNames.contains('projects'))d.createObjectStore('projects',{keyPath:'name'});if(!d.objectStoreNames.contains('sections'))d.createObjectStore('sections',{keyPath:['project','name']});};r.onerror=()=>reject(r.error);r.onsuccess=()=>resolve(r.result);});}
 function transaction(db,mode,action){return new Promise((resolve,reject)=>{const tx=db.transaction('tasks',mode), r=action(tx.objectStore('tasks'));tx.oncomplete=()=>resolve(r.result);tx.onabort=()=>reject(tx.error);});}
 function checked(result){if(result.error)throw result.error;return result.data;}
-function toRow(t,id){return {id,user_id:user.id,title:t.title,scheduled_day:t.day||null,project:t.project||'',body_markdown:t.bodyMarkdown||'',done:!!t.done,tags:t.tags??[],priority:t.priority??4,parent_id:t.parentId??null};}
-function fromRow(r){return {id:r.id,title:r.title,day:r.scheduled_day||'',project:r.project,bodyMarkdown:r.body_markdown,done:r.done,tags:r.tags??[],priority:r.priority??4,parentId:r.parent_id??null};}
+function toRow(t,id){return {id,user_id:user.id,title:t.title,scheduled_day:t.day||null,project:t.project||'',section:t.section||'',body_markdown:t.bodyMarkdown||'',done:!!t.done,tags:t.tags??[],priority:t.priority??4,parent_id:t.parentId??null};}
+function fromRow(r){return {id:r.id,title:r.title,day:r.scheduled_day||'',project:r.project,section:r.section||'',bodyMarkdown:r.body_markdown,done:r.done,tags:r.tags??[],priority:r.priority??4,parentId:r.parent_id??null};}
 function parentsFirst(rows){
  const ordered=[], placed=new Set();let pending=rows;
  while(pending.length){
@@ -15,6 +15,7 @@ function parentsFirst(rows){
  }
  return ordered;
 }
+function localSections(db){return new Promise((resolve,reject)=>{const tx=db.transaction('sections','readonly'),r=tx.objectStore('sections').getAll();tx.oncomplete=()=>resolve(r.result);tx.onabort=()=>reject(tx.error);});}
 async function start(){
  const header=document.querySelector('header');
  const panel=document.createElement('span'); panel.style.marginInlineStart='auto';header.append(panel);
@@ -42,6 +43,8 @@ async function start(){
    const syncIds=new Map(records.map(t=>[t.id,t.syncId]));
    const rows=parentsFirst(records.map(t=>toRow({...t,parentId:t.parentId==null?null:syncIds.get(t.parentId)??null},t.syncId)));
    for(let i=0;i<rows.length;i+=100)checked(await client.from('enkidu_tasks').upsert(rows.slice(i,i+100),{onConflict:'user_id,id',ignoreDuplicates:true}));
+   const sections=(await localSections(db)).map(s=>({user_id:user.id,project:s.project,name:s.name,position:s.position??0}));
+   if(sections.length)checked(await client.from('enkidu_sections').upsert(sections,{onConflict:'user_id,project,name',ignoreDuplicates:true}));
    location.reload();
   }finally{db.close();}
  });
@@ -52,7 +55,7 @@ export async function openTasks(){await ready;if(!user)return local();return {cl
 export async function tasksOperation(db,mode,action){
  if(!db.cloud)return transaction(db,mode,action);
  return action({
-  async getAll(){const all=[];for(let start=0;;start+=500){const batch=checked(await client.from('enkidu_tasks').select('id,title,scheduled_day,project,body_markdown,done,tags,priority,parent_id').eq('user_id',user.id).order('id').range(start,start+499));all.push(...batch.map(fromRow));if(batch.length<500)return all;}},
+  async getAll(){const all=[];for(let start=0;;start+=500){const batch=checked(await client.from('enkidu_tasks').select('id,title,scheduled_day,project,section,body_markdown,done,tags,priority,parent_id').eq('user_id',user.id).order('id').range(start,start+499));all.push(...batch.map(fromRow));if(batch.length<500)return all;}},
   async put(t){const id=t.id??crypto.randomUUID();checked(await client.from('enkidu_tasks').upsert(toRow(t,id),{onConflict:'user_id,id'}));return id;}
  });
 }
@@ -63,4 +66,12 @@ export async function listProjects(db){
 export async function addProject(db,name){
  if(db.cloud){checked(await client.from('enkidu_projects').upsert({user_id:user.id,name},{onConflict:'user_id,name',ignoreDuplicates:true}));return;}
  return new Promise((resolve,reject)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put({name});tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);});
+}
+export async function listSections(db){
+ if(db.cloud)return checked(await client.from('enkidu_sections').select('project,name,position').eq('user_id',user.id).order('position'));
+ return localSections(db);
+}
+export async function addSection(db,section){
+ if(db.cloud){checked(await client.from('enkidu_sections').upsert({user_id:user.id,project:section.project||'',name:section.name,position:section.position??0},{onConflict:'user_id,project,name'}));return;}
+ return new Promise((resolve,reject)=>{const tx=db.transaction('sections','readwrite');tx.objectStore('sections').put({project:section.project||'',name:section.name,position:section.position??0});tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);});
 }
