@@ -67,3 +67,10 @@ dialog .actions{display:flex;justify-content:flex-end;align-items:center;gap:.5r
 dialog .actions button{justify-self:auto;background:transparent;color:var(--ink);border:1px solid var(--line);padding:.45rem 1rem}
 dialog .actions button[type=submit]{background:var(--accent);color:var(--bg);border-color:transparent}
 dialog .actions [data-delete]{margin-inline-end:auto;color:var(--danger)}
+.ic{stroke:currentColor}
+.enkidu-layout aside,.icon-picker,.icon-picker button{color:var(--ink)}
+.task-overlay form button:not(.ov-submit){color:var(--ink)}
+.task-overlay .ov-x,.task-overlay .ov-cancel{color:var(--muted)}
+.task-overlay .ov-chip[data-state=today]{color:var(--ok)}.task-overlay .ov-chip[data-state=overdue]{color:var(--danger)}
+.enkidu-layout nav .add-task{color:var(--danger)}.enkidu-layout nav button[aria-current]{color:var(--accent)}
+.fab,.fab .ic{color:#fff}
