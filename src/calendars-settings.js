@@ -54,12 +54,19 @@ function build(){
  tabs.dataset.cal='1';
  const tab=el('button','','Kalendáře');tab.type='button';tab.setAttribute('role','tab');tab.id='set-tab-cal';tab.setAttribute('aria-controls','set-pane-cal');tab.setAttribute('aria-selected','false');tab.tabIndex=-1;
  const pane=el('div','set-pane');pane.id='set-pane-cal';pane.setAttribute('role','tabpanel');pane.setAttribute('aria-labelledby','set-tab-cal');pane.hidden=true;
- let ids='';
  const render=()=>{
   pane.replaceChildren();
   pane.append(el('p','set-note','Přidej odkaz na kalendář (u iCloudu: Sdílet kalendář → Veřejný kalendář → zkopíruj odkaz, může být webcal://). Události se jen zobrazují, nic se do kalendáře nezapisuje. Každý kalendář patří pod jeden projekt.'));
   const dn=document.querySelector('.cal-toggle input[data-done]');
   if(dn){const dl=el('label','set-check');const dc=el('input');dc.type='checkbox';dc.checked=dn.checked;dc.onchange=()=>{dn.checked=dc.checked;dn.dispatchEvent(new Event('change',{bubbles:true}));};dl.append(dc,document.createTextNode('Zobrazovat v kalendáři i hotové úkoly'));pane.append(dl);}
+  {
+   const v=getCalView(),sec=el('div','cal-card');sec.append(el('h3','','Měsíční pohled'));
+   const s=document.createElement('select');for(const n of [3,4,5,6,7,8]){const o=document.createElement('option');o.value=String(n);o.textContent=n+' týdnů';s.append(o);}
+   s.value=String(v.weeks);s.onchange=()=>setCalView({weeks:Number(s.value)});
+   const l=el('label','cal-field');l.append(document.createTextNode('Zobrazených týdnů najednou'),s);sec.append(l);
+   sec.append(el('p','set-note','Měsíce se pod sebou rolují. Tohle určuje, kolik týdnů se vejde na výšku okna (výchozí je 6).'));
+   pane.append(sec);
+  }
   {
    const v=getCalView(),sec=el('div','cal-card');sec.append(el('h3','','Týdenní pohled'));
    const mkSel=(opts,val,on)=>{const s=document.createElement('select');for(const [x,t] of opts){const o=document.createElement('option');o.value=String(x);o.textContent=t;s.append(o);}s.value=String(val);s.onchange=()=>on(s.value);return s;};
@@ -79,7 +86,7 @@ function build(){
    sec.append(el('p','set-note','Úkoly s časem mimo zobrazené hodiny se v týdnu zobrazí v pruhu „celý den“ s časem.'));
    pane.append(sec);
   }
-  const list=api().list();ids=list.map(c=>c.id).join();
+  const list=api().list();
   for(const c of list)pane.append(card(c));
   const form=el('form','cal-add-form');
   form.append(el('h3','','Přidat kalendář'));
