@@ -16,6 +16,7 @@ const CSS=`.ctx-menu{position:fixed;z-index:60;min-width:13rem;max-width:min(20r
 .ctx-edit form{margin:0;display:grid;gap:.8rem}`;
 const lc=s=>String(s??'').toLocaleLowerCase('cs');
 export function contextMenu(api){
+ window.enkidu=api;
  const {iconNode}=api;
  const style=document.createElement('style');style.textContent=CSS;document.head.append(style);
  const menu=document.createElement('div');menu.className='ctx-menu';menu.setAttribute('role','menu');menu.hidden=true;document.body.append(menu);
