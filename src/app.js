@@ -1,15 +1,14 @@
-import {parseQuickAdd} from './quick-add.js';
 import {openTasks,tasksOperation,listProjects,addProject,listSections} from './storage.js';
 import {dayKey,sidebar,taskGroups} from './sidebar.js';
 import {taskDetail} from './task-detail.js';
 import {projectDialog} from './project-dialog.js';
 import {runFilter,FilterError} from './filter.js';
+import {taskOverlay} from './task-overlay.js';
 const get=id=>document.getElementById(id);
-const form=get('add'), quick=get('quick'), status=get('status'), list=get('tasks'), composer=get('composer');
-const fields=['title','day','project'];
+const status=get('status'), list=get('tasks');
 const report=()=>{status.textContent='Úložiště se nepodařilo načíst nebo zapsat.';};
 const FOLD='enkidu-folded';
-let tasks=[], projectNames=[], sectionList=[], openProject, folded=new Set();
+let tasks=[], projectNames=[], sectionList=[], openProject, overlay, folded=new Set();
 try{const raw=JSON.parse(localStorage.getItem(FOLD));if(Array.isArray(raw))folded=new Set(raw.filter(x=>typeof x==='string'));}catch{}
 const css=document.createElement('style');
 css.textContent="#search-box{margin:0 0 1rem}#search-box p{margin:.4rem 0 0;color:var(--muted);font-size:.85rem}#tasks[data-view=search]:empty::after{content:none}";
@@ -19,21 +18,17 @@ searchBox.innerHTML=`<input type='search' aria-label='Hledat úkoly' placeholder
 list.before(searchBox);
 const searchInput=searchBox.querySelector('input'), searchHint=searchBox.querySelector('p');
 searchInput.addEventListener('input',()=>render());
-const side=sidebar(()=>{fillDraft();render();if(side.current().kind==='search')searchInput.focus();},()=>openProject?.(),()=>{composer.open=true;quick.focus();});
-function fillDraft(){
- const draft=parseQuickAdd(quick.value), view=side.current();
- if(!draft.day&&view.kind==='today')draft.day=dayKey();
- if(!draft.project&&view.kind==='project')draft.project=view.label;
- for(const field of fields)get(field).value=draft[field];
-}
-form.addEventListener('submit',e=>e.preventDefault());
-quick.addEventListener('input',fillDraft);
-composer.addEventListener('toggle',()=>{if(composer.open&&!quick.value)fillDraft();});
+const side=sidebar(()=>{render();if(side.current().kind==='search')searchInput.focus();},()=>openProject?.(),()=>overlay?.open());
 document.addEventListener('keydown',e=>{
- if(e.key.toLowerCase()==='q'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,textarea,select,[contenteditable],dialog')){e.preventDefault();quick.focus();}
+ if(e.key.toLowerCase()==='q'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,textarea,select,[contenteditable],dialog')&&!document.querySelector('dialog[open]')&&document.body.dataset.calendar!=='open'){e.preventDefault();overlay?.open();}
 });
 let db;
 const save=task=>tasksOperation(db,'readwrite',s=>s.put(task));
+overlay=taskOverlay({
+ context:()=>{const view=side.current();return {projects:projectNames,sections:sectionList,tasks,defaults:{day:view.kind==='today'?dayKey():'',project:view.kind==='project'?view.label:'',tags:view.kind==='label'?[view.label]:[]}};},
+ save:async task=>{const id=await save(task);tasks.unshift({...task,id});render();status.textContent='Úkol uložen.';}
+});
+get('open-add').onclick=()=>overlay.open();
 async function update(task){await save(task);tasks=tasks.map(t=>t.id===task.id?task:t);render();}
 const detail=taskDetail(async task=>{await update(task);status.textContent='Změny uloženy.';});
 openProject=projectDialog(async name=>{
@@ -114,10 +109,5 @@ try{
  db=await openTasks();tasks=(await tasksOperation(db,'readonly',s=>s.getAll())).reverse();
  try{projectNames=await listProjects(db);}catch{status.textContent='Seznam projektů se nepodařilo načíst.';}
  try{sectionList=await listSections(db);}catch{status.textContent='Sekce se nepodařilo načíst.';}
- render();fillDraft();
- form.addEventListener('submit',async()=>{
-  const task=Object.fromEntries(fields.map(key=>[key,get(key).value.trim()]));if(!task.title)return;
-  const button=form.querySelector('button');button.disabled=true;
-  try{const added={...task,done:false,bodyMarkdown:''};const id=await save(added);tasks.unshift({...added,id});form.reset();render();fillDraft();status.textContent='Úkol uložen.';quick.focus();}catch{report();}finally{button.disabled=false;}
- });
+ render();
 }catch{report();}
