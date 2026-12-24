@@ -1,5 +1,6 @@
 import {orderRows} from './dnd.js';
 import {icon,iconNode,PROJECT_ICONS,LEGACY_ICONS} from './icons.js';
+import {COLORS,getColor,setColor,isFav,toggleFav} from './prefs.js';
 export const dayKey = (date = new Date()) => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, '0')).join('-');
 const iconName = v => PROJECT_ICONS.includes(v) ? v : (LEGACY_ICONS[v] || 'hash');
 const ICON_KEY = 'enkidu-project-icons';
@@ -43,8 +44,26 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {},
   fab.type = 'button'; fab.className = 'fab'; fab.title = 'Přidat úkol'; fab.setAttribute('aria-label', 'Přidat úkol'); fab.append(iconNode('plus'));
   fab.onclick = () => onAddTask();
   layout.append(fab);
+  const backdrop = document.createElement('div'); backdrop.className = 'drawer-backdrop'; layout.append(backdrop);
   const menu = aside.querySelector('details'), summary = aside.querySelector('summary'), nav = aside.querySelector('nav');
   const mobile = matchMedia('(max-width:700px)');
+  backdrop.onclick = () => { menu.open = false; };
+  let sw = null;
+  document.addEventListener('touchstart', e => {
+    if (!mobile.matches || e.touches.length !== 1 || document.querySelector('dialog[open]')) { sw = null; return; }
+    const t = e.touches[0];
+    if (!menu.open && t.clientX <= 24) sw = {x: t.clientX, y: t.clientY, open: true};
+    else if (menu.open && nav.contains(e.target)) sw = {x: t.clientX, y: t.clientY, open: false};
+    else sw = null;
+  }, {passive: true});
+  document.addEventListener('touchmove', e => {
+    if (!sw) return;
+    const t = e.touches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    if (sw.open && dx > 0) menu.open = true; else if (!sw.open && dx < 0) menu.open = false;
+    sw = null;
+  }, {passive: true});
+  document.addEventListener('touchend', () => { sw = null; }, {passive: true});
   const key = 'enkidu-sidebar-collapsed';
   let collapsed = false;
   try { collapsed = localStorage.getItem(key) === '1'; } catch {}
@@ -62,22 +81,30 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {},
   aside.querySelector('.settings-btn').onclick = () => { const settings = document.getElementById('settings'); if (settings && !settings.open) settings.showModal(); };
   const picker = document.createElement('dialog');
   picker.className = 'icon-picker'; picker.setAttribute('aria-label', 'Vyber ikonu projektu');
-  picker.innerHTML = `<div class='icon-grid'></div><button type='button' data-close>Zavřít</button>`;
+  picker.innerHTML = `<div class='icon-grid'></div><div class='color-row'></div><button type='button' data-close>Zavřít</button>`;
   document.body.append(picker);
   const style = document.createElement('style');
   style.textContent = '.proj-row{display:flex;align-items:center}.proj-row>button:not(.fold-toggle){flex:1;min-width:0}.fold-toggle,.fold-spacer{flex:none;width:1.3rem;text-align:center}.fold-toggle{border:0!important;background:transparent!important;padding:0!important;color:var(--muted);transition:transform .15s}.fold-toggle[aria-expanded=false]{transform:rotate(-90deg)}';
   document.head.append(style);
   picker.querySelector('[data-close]').onclick = () => picker.close();
-  const openPicker = name => {
-    const grid = picker.querySelector('.icon-grid'); grid.replaceChildren();
-    for (const ic of PROJECT_ICONS) {
+  const openPicker = (kind, name) => {
+    const grid = picker.querySelector('.icon-grid'), row = picker.querySelector('.color-row');
+    grid.replaceChildren(); row.replaceChildren(); grid.hidden = kind !== 'p';
+    if (kind === 'p') for (const ic of PROJECT_ICONS) {
       const b = document.createElement('button'); b.type = 'button'; b.append(iconNode(ic)); b.setAttribute('aria-label', 'Ikona ' + ic);
       b.onclick = () => { saveIcon(name, ic); picker.close(); onChange(); };
       grid.append(b);
     }
+    const current = getColor(kind, name);
+    const none = document.createElement('button'); none.type = 'button'; none.className = 'swatch none'; none.append(iconNode('x')); none.setAttribute('aria-label', 'Bez barvy'); none.title = 'Bez barvy';
+    none.onclick = () => { setColor(kind, name, ''); picker.close(); onChange(); }; row.append(none);
+    for (const c of COLORS) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'swatch'; b.style.background = c; b.setAttribute('aria-label', 'Barva ' + c); b.setAttribute('aria-pressed', String(current === c));
+      b.onclick = () => { setColor(kind, name, c); picker.close(); onChange(); }; row.append(b);
+    }
     picker.showModal();
   };
-  let view = {kind:'inbox',label:'Inbox'};
+  let view = {kind:'inbox',label:'Inbox'}, showAllLabels = false, showAllFilters = false;
   return {
     current: () => view,
     select(kind, label) { view = {kind, label}; },
@@ -99,22 +126,41 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {},
       if (view.kind==='label' && !labelMap.has(view.label.toLocaleLowerCase('cs'))) view = {kind:'inbox',label:'Inbox'};
       if (view.kind==='filter' && !filters.some(f => f.name === view.label)) view = {kind:'inbox',label:'Inbox'};
       heading.replaceChildren();
-      if (view.kind === 'project') {
+      if (view.kind === 'project' || view.kind === 'label') {
+        const ck = view.kind === 'project' ? 'p' : 't';
         const b = document.createElement('button'); b.type = 'button'; b.className = 'title-icon';
-        b.append(iconNode(iconName(icons[view.label]))); b.setAttribute('aria-label', 'Změnit ikonu projektu'); b.onclick = () => openPicker(view.label);
+        b.append(iconNode(view.kind === 'project' ? iconName(icons[view.label]) : 'tag'));
+        const col = getColor(ck, view.label); if (col) b.style.color = col;
+        b.setAttribute('aria-label', view.kind === 'project' ? 'Změnit ikonu a barvu projektu' : 'Změnit barvu štítku'); b.onclick = () => openPicker(ck, view.label);
         heading.append(b);
       }
       heading.append(view.kind === 'label' ? '@' + view.label : view.label);
+      if (view.kind === 'label' || view.kind === 'filter') {
+        const fk = view.kind === 'label' ? 't' : 'f', on = isFav(fk, view.label), txt = on ? 'Odebrat z oblíbených' : 'Přidat do oblíbených';
+        const st = document.createElement('button'); st.type = 'button'; st.className = 'title-icon'; st.append(iconNode('star'));
+        st.setAttribute('aria-pressed', String(on)); st.setAttribute('aria-label', txt); st.title = txt;
+        st.onclick = () => { toggleFav(fk, view.label); onChange(); };
+        heading.append(st);
+      }
       nav.replaceChildren();
       const addTask = document.createElement('button');
       addTask.type = 'button'; addTask.className = 'add-task';
       addTask.innerHTML = `<span class='ico' aria-hidden='true'>${icon('plus')}</span><span class='name'>Přidat úkol</span>`;
       addTask.onclick = () => { if (mobile.matches) { menu.open = false; summary.focus(); } onAddTask(); };
       nav.append(addTask);
+      const starBtn = (fk, label) => {
+        const on = isFav(fk, label), txt = (on ? 'Odebrat z oblíbených: ' : 'Přidat do oblíbených: ') + label;
+        const st = document.createElement('button'); st.type = 'button'; st.className = 'fold-toggle star'; st.append(iconNode('star'));
+        st.setAttribute('aria-pressed', String(on)); st.setAttribute('aria-label', txt); st.title = txt;
+        st.onclick = () => { toggleFav(fk, label); onChange(); };
+        return st;
+      };
+      const moreBtn = (text, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'more-toggle'; b.textContent = text; b.onclick = fn; return b; };
       const add = (kind, label, icon, count, node) => {
         const button = document.createElement('button'); button.type = 'button';
         const ico = document.createElement('span'), name = document.createElement('span');
         ico.className = 'ico'; ico.setAttribute('aria-hidden', 'true'); ico.append(iconNode(icon));
+        const colKey = kind === 'project' ? 'p' : kind === 'label' ? 't' : '', colVal = colKey ? getColor(colKey, label) : ''; if (colVal) ico.style.color = colVal;
         name.className = 'name'; name.textContent = label; button.append(ico, name);
         if (count) { const c = document.createElement('span'); c.className = 'count'; c.textContent = count; button.append(c); }
         if (kind === view.kind && label === view.label) button.setAttribute('aria-current', 'page');
@@ -126,8 +172,9 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {},
           const frow = document.createElement('div'); frow.className = 'proj-row'; if (node?.id) { frow.draggable = true; frow.dataset.drag = 'filter'; frow.dataset.id = node.id; frow.dataset.drop = 'filter'; }
           const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'fold-toggle'; edit.append(iconNode('pencil'));
           edit.setAttribute('aria-label', 'Upravit filtr ' + label); edit.onclick = () => { if (mobile.matches) { menu.open = false; summary.focus(); } filterActions.edit?.(label); };
-          frow.append(button, edit); nav.append(frow); return;
+          frow.append(button, starBtn('f', label), edit); nav.append(frow); return;
         }
+        if (kind === 'label') { const lrow = document.createElement('div'); lrow.className = 'proj-row'; lrow.append(button, starBtn('t', label)); nav.append(lrow); return; }
         if (!node) { nav.append(button); return; }
         const row = document.createElement('div'); row.className = 'proj-row'; row.style.paddingInlineStart = node.depth * 1 + 'rem';
         row.draggable = true; row.dataset.drag = 'project'; row.dataset.id = label; row.dataset.drop = 'project'; row.dataset.name = label;
@@ -153,13 +200,18 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {},
       tree.forEach(node => add('project', node.name, iconName(icons[node.name]), open.filter(t=>t.project===node.name).length, node));
       const lhead = document.createElement('div'), ltitle = document.createElement('h2');
       lhead.className = 'project-head'; ltitle.textContent = 'Štítky'; lhead.append(ltitle); nav.append(lhead);
-      labels.forEach(l => add('label', l.name, 'tag', l.count));
+      const isCurL = l => view.kind === 'label' && l.name.toLocaleLowerCase('cs') === view.label.toLocaleLowerCase('cs');
+      const favL = labels.filter(l => isFav('t', l.name) || isCurL(l)), hasFavL = labels.some(l => isFav('t', l.name));
+      (hasFavL && !showAllLabels ? favL : labels).forEach(l => add('label', l.name, 'tag', l.count));
+      if (hasFavL && labels.length > favL.length) nav.append(moreBtn(showAllLabels ? 'Skrýt ostatní štítky' : `Všechny štítky (${labels.length})`, () => { showAllLabels = !showAllLabels; onChange(); }));
       const fhead = document.createElement('div'), ftitle = document.createElement('h2'), fplus = document.createElement('button');
       fhead.className = 'project-head'; ftitle.textContent = 'Filtry';
       fplus.type = 'button'; fplus.append(iconNode('plus')); fplus.setAttribute('aria-label', 'Přidat filtr');
       fplus.onclick = () => { if (mobile.matches) { menu.open = false; summary.focus(); } filterActions.add?.(); };
       fhead.append(ftitle, fplus); nav.append(fhead);
-      filters.forEach(f => add('filter', f.name, 'filter', 0, {id: f.id}));
+      const favF = filters.filter(f => isFav('f', f.name) || (view.kind === 'filter' && view.label === f.name)), hasFavF = filters.some(f => isFav('f', f.name));
+      (hasFavF && !showAllFilters ? favF : filters).forEach(f => add('filter', f.name, 'filter', 0, {id: f.id}));
+      if (hasFavF && filters.length > favF.length) nav.append(moreBtn(showAllFilters ? 'Skrýt ostatní filtry' : `Všechny filtry (${filters.length})`, () => { showAllFilters = !showAllFilters; onChange(); }));
       if (focused && menu.open) nav.querySelector('[aria-current]')?.focus();
     }
   };
