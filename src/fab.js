@@ -23,7 +23,19 @@ async function createTask(title,extra){
  await a.save({title,day:'',project:'',section:'',recurrence:'',position:pos,bodyMarkdown:'',done:false,tags:[],priority:4,parentId:null,...extra});
  await a.reload();
 }
-let quick=null;
+let quick=null,toastEl=null,toastTimer=0;
+function openTarget(t){
+ const sel=t.kind==='label'?'[data-ctx=label]':t.kind==='project'?'[data-ctx=project]':null;
+ const row=sel&&[...document.querySelectorAll(sel)].find(r=>r.dataset.name===t.name);
+ (row?.querySelector('button')||[...document.querySelectorAll('nav>button')].find(b=>b.querySelector('.name')?.textContent==='Inbox'))?.click();
+}
+function toast(msg,t){
+ toastEl?.remove();clearTimeout(toastTimer);
+ const el=document.createElement('div');el.className='fab-toast';el.setAttribute('role','status');
+ const s=document.createElement('span');s.textContent=msg;el.append(s);
+ if(t&&(t.kind==='label'||t.kind==='project')){const b=document.createElement('button');b.type='button';b.textContent='Zobrazit';b.onclick=()=>{openTarget(t);el.remove();};el.append(b);}
+ document.body.append(el);toastEl=el;toastTimer=setTimeout(()=>{el.remove();},7000);
+}
 const closeQuick=()=>{quick?.remove();quick=null;};
 function describe(t){
  if(t.kind==='label')return 'se štítkem @'+t.name;
@@ -49,7 +61,7 @@ function quickAdd(t,x,y){
  document.body.append(f);quick=f;
  const w=f.offsetWidth,hh=f.offsetHeight;f.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+'px';f.style.top=Math.max(8,Math.min(y,innerHeight-hh-8))+'px';
  inp.focus();
- f.onsubmit=async e=>{e.preventDefault();const title=inp.value.trim();if(!title)return;ok.disabled=true;try{await createTask(title,extraOf(t));api()?.say('Úkol přidán '+describe(t)+'.');}catch{api()?.say('Úkol se nepodařilo uložit.');}closeQuick();};
+ f.onsubmit=async e=>{e.preventDefault();const title=inp.value.trim();if(!title)return;ok.disabled=true;try{await createTask(title,extraOf(t));toast('Úkol „'+title+'“ přidán '+describe(t)+'.',t);}catch{toast('Úkol se nepodařilo uložit.');}closeQuick();};
  f.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closeQuick();}});
 }
 document.addEventListener('pointerdown',e=>{if(quick&&!quick.contains(e.target)&&!e.target.closest?.('.fab'))closeQuick();},true);
