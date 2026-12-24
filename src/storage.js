@@ -16,6 +16,7 @@ function parentsFirst(rows){
  return ordered;
 }
 function localSections(db){return new Promise((resolve,reject)=>{const tx=db.transaction('sections','readonly'),r=tx.objectStore('sections').getAll();tx.oncomplete=()=>resolve(r.result);tx.onabort=()=>reject(tx.error);});}
+function localAll(db,store){return new Promise((resolve,reject)=>{const tx=db.transaction(store,'readonly'),r=tx.objectStore(store).getAll();tx.oncomplete=()=>resolve(r.result);tx.onabort=()=>reject(tx.error);});}
 async function start(){
  const header=document.querySelector('header');
  const panel=document.createElement('span'); panel.style.marginInlineStart='auto';header.append(panel);
@@ -45,6 +46,11 @@ async function start(){
    for(let i=0;i<rows.length;i+=100)checked(await client.from('enkidu_tasks').upsert(rows.slice(i,i+100),{onConflict:'user_id,id',ignoreDuplicates:true}));
    const sections=(await localSections(db)).map(s=>({user_id:user.id,project:s.project,name:s.name,position:s.position??0}));
    if(sections.length)checked(await client.from('enkidu_sections').upsert(sections,{onConflict:'user_id,project,name',ignoreDuplicates:true}));
+   let restP=(await localAll(db,'projects')).map(p=>({user_id:user.id,name:p.name,parent:p.parent||null,position:p.position??0}));const placedP=new Set(),orderedP=[];
+   while(restP.length){const next=restP.filter(p=>!p.parent||placedP.has(p.parent)||!restP.some(q=>q.name===p.parent));const use=next.length?next:restP.map(p=>({...p,parent:null}));use.forEach(p=>placedP.add(p.name));orderedP.push(...use);const done=new Set(use.map(p=>p.name));restP=restP.filter(p=>!done.has(p.name));}
+   if(orderedP.length)checked(await client.from('enkidu_projects').upsert(orderedP,{onConflict:'user_id,name',ignoreDuplicates:true}));
+   const filterRows=(await localAll(db,'filters')).map(f=>({user_id:user.id,id:f.id,name:f.name,query:f.query,position:f.position??0}));
+   if(filterRows.length)checked(await client.from('enkidu_filters').upsert(filterRows,{onConflict:'user_id,id',ignoreDuplicates:true}));
    location.reload();
   }finally{db.close();}
  });

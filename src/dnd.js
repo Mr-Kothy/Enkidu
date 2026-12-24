@@ -1,4 +1,4 @@
-const CSS = '[data-dragging]{opacity:.45}[data-drop-over]:not([data-drop-pos=before]):not([data-drop-pos=after]){outline:2px dashed var(--accent);outline-offset:-2px;border-radius:.5rem}[data-drop-pos=before]{box-shadow:0 -2px 0 var(--accent)}[data-drop-pos=after]{box-shadow:0 2px 0 var(--accent)}[data-drag]{cursor:grab}';
+const CSS = '[data-dragging]{opacity:.45}[data-drop-over]:not([data-drop-pos=before]):not([data-drop-pos=after]){outline:2px dashed var(--accent);outline-offset:-2px;border-radius:.5rem}[data-drop-pos=before]{box-shadow:0 -2px 0 var(--accent)}[data-drop-pos=after]{box-shadow:0 2px 0 var(--accent)}[data-drag]{cursor:grab}@media(pointer:coarse){[data-drag]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}}';
 const key = v => String(v);
 const norm = v => String(v).replace(/^@/, '').trim().toLocaleLowerCase('cs');
 const sameParent = (a, b) => key(a ?? '') === key(b ?? '');
@@ -123,4 +123,36 @@ export function enableDnd({plan, onDrop}) {
     e.preventDefault(); clear(); onDrop(p);
   });
   document.addEventListener('dragend', () => { drag?.el.removeAttribute('data-dragging'); drag = null; clear(); });
+  let timer = 0, active = false, sx = 0, sy = 0, last = null, holder = null;
+  const finish = () => { clearTimeout(timer); timer = 0; if (holder) { holder.draggable = true; holder = null; } if (drag && active) drag.el.removeAttribute('data-dragging'); if (active) drag = null; active = false; last = null; clear(); };
+  document.addEventListener('touchstart', e => {
+    finish();
+    if (e.touches.length !== 1 || drag) return;
+    const el = closest(e, '[data-drag]'); if (!el || e.target.closest('input,select,textarea')) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    timer = setTimeout(() => {
+      active = true; holder = el; el.draggable = false;
+      drag = {kind: el.dataset.drag, id: el.dataset.id, el};
+      el.setAttribute('data-dragging', ''); navigator.vibrate?.(15);
+    }, 380);
+  }, {passive: true});
+  document.addEventListener('touchmove', e => {
+    const t = e.touches[0]; if (!t) return;
+    if (!active) { if (Math.hypot(t.clientX - sx, t.clientY - sy) > 8) { clearTimeout(timer); timer = 0; } return; }
+    e.preventDefault(); last = {x: t.clientX, y: t.clientY};
+    if (t.clientY < 70) scrollBy(0, -14); else if (t.clientY > innerHeight - 70) scrollBy(0, 14);
+    const el = document.elementFromPoint(t.clientX, t.clientY)?.closest('[data-drop]');
+    const p = el && plan(drag, targetOf({clientY: t.clientY}, el));
+    if (!p) { clear(); return; }
+    if (over !== el) { clear(); over = el; el.setAttribute('data-drop-over', ''); }
+    if (p.pos) el.setAttribute('data-drop-pos', p.pos); else el.removeAttribute('data-drop-pos');
+  }, {passive: false});
+  document.addEventListener('touchend', e => {
+    if (!active) { clearTimeout(timer); timer = 0; return; }
+    e.preventDefault();
+    const el = over, y = last?.y, current = drag;
+    const p = el && current ? plan(current, targetOf({clientY: y}, el)) : null;
+    finish(); if (p) onDrop(p);
+  }, {passive: false});
+  document.addEventListener('touchcancel', finish);
 }
