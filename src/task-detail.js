@@ -28,7 +28,10 @@ export function taskDetail(save){
  document.body.append(dialog);
  const form=dialog.querySelector('form'), preview=dialog.querySelector('[data-preview]'), status=dialog.querySelector('[role=status]'), submit=form.querySelector('[type=submit]');
  const fields=['title','day','project','recurrence','bodyMarkdown'];let task, busy=false;
+ const previewBox=dialog.querySelector('section');let showTimer;
  const update=()=>renderMarkdown(preview,form.elements.bodyMarkdown.value);
+ form.elements.bodyMarkdown.addEventListener('focus',()=>{clearTimeout(showTimer);previewBox.hidden=true;});
+ form.elements.bodyMarkdown.addEventListener('blur',()=>{clearTimeout(showTimer);showTimer=setTimeout(()=>{previewBox.hidden=false;},300);});
  form.elements.bodyMarkdown.addEventListener('input',update);
  form.elements.recurrence.addEventListener('input',()=>{form.elements.recurrence.removeAttribute('aria-invalid');status.hidden=true;});
  dialog.querySelector('[data-close]').onclick=()=>{if(!busy)dialog.close();};
@@ -43,5 +46,5 @@ export function taskDetail(save){
   busy=true;submit.disabled=true;status.hidden=false;status.textContent='Ukládám…';
   try{await save({...task,...values});dialog.close();}catch{status.textContent='Změny se nepodařilo uložit. Zkus to znovu.';}finally{busy=false;submit.disabled=false;}
  };
- return value=>{task=value;for(const key of fields)form.elements[key].value=value[key]||'';form.elements.priority.value=String(value.priority??4);form.elements.tags.value=(value.tags||[]).map(t=>String(t).replace(/^@/,'')).join(', ');form.elements.recurrence.removeAttribute('aria-invalid');status.hidden=true;update();dialog.showModal();form.elements.title.focus();};
+ return value=>{task=value;for(const key of fields)form.elements[key].value=value[key]||'';form.elements.priority.value=String(value.priority??4);form.elements.tags.value=(value.tags||[]).map(t=>String(t).replace(/^@/,'')).join(', ');form.elements.recurrence.removeAttribute('aria-invalid');status.hidden=true;update();clearTimeout(showTimer);previewBox.hidden=false;dialog.showModal();form.elements.title.focus();};
 }
