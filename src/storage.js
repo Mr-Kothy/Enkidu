@@ -1,16 +1,47 @@
-export function openTasks() {
-  return new Promise((resolve,reject)=>{
-    const req=indexedDB.open('enkidu',1);
-    req.onupgradeneeded=()=>req.result.createObjectStore('tasks',{keyPath:'id',autoIncrement:true});
-    req.onerror=()=>reject(req.error);
-    req.onsuccess=()=>resolve(req.result);
-  });
+const url='https://tikcnxxdngoydiqaphyq.supabase.co';
+const key='sb_publishable_5MN1irviwe6ABTtPX_4XdQ_Sl-A164_';
+let client, user;
+function local(){return new Promise((resolve,reject)=>{const r=indexedDB.open('enkidu',1);r.onupgradeneeded=()=>r.result.createObjectStore('tasks',{keyPath:'id',autoIncrement:true});r.onerror=()=>reject(r.error);r.onsuccess=()=>resolve(r.result);});}
+function transaction(db,mode,action){return new Promise((resolve,reject)=>{const tx=db.transaction('tasks',mode), r=action(tx.objectStore('tasks'));tx.oncomplete=()=>resolve(r.result);tx.onabort=()=>reject(tx.error);});}
+function checked(result){if(result.error)throw result.error;return result.data;}
+function toRow(t,id){return {id,user_id:user.id,title:t.title,scheduled_day:t.day||null,project:t.project||'',body_markdown:t.bodyMarkdown||'',done:!!t.done};}
+function fromRow(r){return {id:r.id,title:r.title,day:r.scheduled_day||'',project:r.project,bodyMarkdown:r.body_markdown,done:r.done};}
+async function start(){
+ const header=document.querySelector('header');
+ const panel=document.createElement('span'); panel.style.marginInlineStart='auto';header.append(panel);
+ const note=document.createElement('span');note.setAttribute('role','status');panel.append(note);
+ const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){note.textContent=' '+(e.message||'Operace se nezdařila.');}finally{b.disabled=false;}};panel.append(b);};
+ note.textContent='Připojuji sync… ';
+ try{
+  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
+  client=createClient(url,key,{auth:{flowType:'pkce'}});
+  user=checked(await client.auth.getSession()).session?.user;
+ }catch{note.textContent='Sync nedostupný; lokální režim. ';return;}
+ if(!user){
+  note.textContent='Lokální režim. ';
+  button('Přihlásit',async()=>{const email=window.prompt('E-mail pro přihlášení do Enkidu:')?.trim();if(!email)return;const redirect=new URL(location.pathname,location.origin).href;checked(await client.auth.signInWithOtp({email,options:{emailRedirectTo:redirect}}));note.textContent='Otevři odkaz z e-mailu ve stejném prohlížeči. ';});
+  return;
+ }
+ note.textContent='Cloudový režim. ';
+ button('Obnovit',()=>location.reload());
+ button('Importovat lokální úkoly',async()=>{
+  if(!window.confirm('Zkopírovat lokální úkoly do přihlášeného účtu? Lokální kopie zůstanou v tomto prohlížeči.'))return;
+  const db=await local();
+  try{
+   const records=await transaction(db,'readonly',s=>s.getAll());const rows=[];
+   for(const t of records){if(!t.syncId){t.syncId=crypto.randomUUID();await transaction(db,'readwrite',s=>s.put(t));}rows.push(toRow(t,t.syncId));}
+   for(let i=0;i<rows.length;i+=100)checked(await client.from('enkidu_tasks').upsert(rows.slice(i,i+100),{onConflict:'user_id,id',ignoreDuplicates:true}));
+   location.reload();
+  }finally{db.close();}
+ });
+ button('Odhlásit',async()=>{checked(await client.auth.signOut());location.reload();});
 }
-export function tasksOperation(db, mode, action) {
-  return new Promise((resolve,reject)=>{
-    const tx=db.transaction('tasks',mode);
-    const request=action(tx.objectStore('tasks'));
-    tx.oncomplete=()=>resolve(request.result);
-    tx.onabort=()=>reject(tx.error);
-  });
+const ready=start();
+export async function openTasks(){await ready;if(!user)return local();return {cloud:true,close(){}};}
+export async function tasksOperation(db,mode,action){
+ if(!db.cloud)return transaction(db,mode,action);
+ return action({
+  async getAll(){const all=[];for(let start=0;;start+=500){const batch=checked(await client.from('enkidu_tasks').select('id,title,scheduled_day,project,body_markdown,done').eq('user_id',user.id).order('id').range(start,start+499));all.push(...batch.map(fromRow));if(batch.length<500)return all;}},
+  async put(t){const id=t.id??crypto.randomUUID();checked(await client.from('enkidu_tasks').upsert(toRow(t,id),{onConflict:'user_id,id'}));return id;}
+ });
 }
