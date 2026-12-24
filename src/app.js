@@ -1,5 +1,6 @@
 import {openTasks,tasksOperation,addProject,moveProject,saveProjectOrder,addSection,listProjectRows,listSections,listFilters,saveFilter,deleteFilter} from './storage.js';
 import {dayKey,sidebar,taskGroups} from './sidebar.js';
+import {icon,iconNode} from './icons.js';
 import {taskDetail} from './task-detail.js';
 import {projectDialog} from './project-dialog.js';
 import {runFilter,FilterError} from './filter.js';
@@ -22,6 +23,7 @@ document.head.append(css);
 const searchBox=document.createElement('div');searchBox.id='search-box';searchBox.hidden=true;
 searchBox.innerHTML=`<input type='search' aria-label='Hledat úkoly' placeholder='Hledej text nebo filtr, např. p1 & @auto' autocomplete='off'><p role='status'></p>`;
 list.before(searchBox);
+const viewSub=document.createElement('p');viewSub.className='view-sub';viewSub.hidden=true;document.querySelector('main h1').after(viewSub);
 const searchInput=searchBox.querySelector('input'), searchHint=searchBox.querySelector('p');
 searchInput.addEventListener('input',()=>render());
 const side=sidebar(()=>{render();if(side.current().kind==='search')searchInput.focus();},()=>openProject?.(),()=>overlay?.open(),{add:()=>openFilter?.(null),edit:name=>openFilter?.(filterList.find(f=>f.name===name))});
@@ -133,7 +135,7 @@ function dayInfo(day,today){
  const text=day===today?'Dnes':day===tomorrow?'Zítra':new Intl.DateTimeFormat('cs-CZ',options).format(new Date(y,m-1,d));
  return {text,state:day<today?'overdue':day===today?'today':''};
 }
-function chip(className,text){const el=document.createElement('span');el.className=className;el.textContent=text;return el;}
+function chip(className,text,ic){const el=document.createElement('span');el.className=className;if(ic)el.append(iconNode(ic));if(text)el.append(text);return el;}
 function searchGroups(today){
  const q=searchInput.value.trim();searchHint.textContent='';
  if(!q)return [];
@@ -159,6 +161,7 @@ function render(focusKey){
  else{delete list.dataset.drop;delete list.dataset.project;delete list.dataset.section;}
  const groups=(view.kind==='search'?searchGroups(today):view.kind==='filter'?filterGroups(view.label,today):taskGroups(tasks,view,today,sectionList,projectRows)).filter(group=>group.rows.length||group.keepEmpty);
  if(view.kind==='search'&&searchInput.value.trim()&&!groups.length&&!searchHint.textContent)searchHint.textContent='Nic nenalezeno.';
+ if(view.kind==='today'){const n=groups.reduce((sum,g)=>sum+g.rows.length,0);viewSub.textContent=n+' '+(n===1?'úkol':n>=2&&n<=4?'úkoly':'úkolů');viewSub.hidden=false;}else viewSub.hidden=true;
  const progress=new Map(), names=new Map(tasks.map(t=>[t.id,t.title]));
  for(const t of tasks){if(!t.parentId)continue;const p=progress.get(t.parentId)||{done:0,total:0};p.total++;if(t.done)p.done++;progress.set(t.parentId,p);}
  list.replaceChildren();
@@ -166,7 +169,7 @@ function render(focusKey){
   const key=`${view.kind}:${view.label}:${groupLabel}`, isFolded=folded.has(key);
   if(groupLabel){
    const head=document.createElement('li'), toggle=document.createElement('button'), h=document.createElement('h2');
-   head.className='section-head';if(drop){head.dataset.drop='section';head.dataset.project=drop.project;head.dataset.section=drop.section;if(sortable){head.draggable=true;head.dataset.drag='section';head.dataset.id=JSON.stringify([drop.project,drop.section]);}}toggle.type='button';toggle.className='fold';toggle.dataset.key=key;toggle.textContent='⌄';
+   head.className='section-head';if(drop){head.dataset.drop='section';head.dataset.project=drop.project;head.dataset.section=drop.section;if(sortable){head.draggable=true;head.dataset.drag='section';head.dataset.id=JSON.stringify([drop.project,drop.section]);}}toggle.type='button';toggle.className='fold';toggle.dataset.key=key;toggle.innerHTML=icon('chevron');
    toggle.setAttribute('aria-expanded',String(!isFolded));toggle.setAttribute('aria-label',(isFolded?'Rozbalit: ':'Sbalit: ')+groupLabel);
    toggle.onclick=()=>{if(isFolded)folded.delete(key);else folded.add(key);try{localStorage.setItem(FOLD,JSON.stringify([...folded]));}catch{}render(key);};
    h.textContent=groupLabel;head.append(toggle,h,chip('count',String(rows.length)));list.append(head);
@@ -179,11 +182,12 @@ function render(focusKey){
    box.type='checkbox';box.className='check';box.checked=task.done;box.setAttribute('aria-label',(task.done?'Znovu otevřít: ':'Dokončit: ')+task.title);
    title.type='button';title.className='title';title.textContent=task.title;title.onclick=()=>detail(task);
    meta.className='meta';
-   if(task.day){const info=dayInfo(task.day,today),due=chip('due','📅 '+info.text);if(info.state)due.dataset.state=info.state;meta.append(due);}
-   if(task.recurrence){const rec=chip('rec','🔁');rec.title=task.recurrence;meta.append(rec);}
-   if(sub)meta.append(chip('sub',`⤷ ${sub.done}/${sub.total}`));
-   if(depth===0&&task.parentId&&names.has(task.parentId))meta.append(chip('sub','↳ '+names.get(task.parentId)));
-   for(const tag of task.tags||[])meta.append(chip('tag','🏷 '+String(tag).replace(/^@/,'')));
+   if(task.day){const info=dayInfo(task.day,today),due=chip('due',info.text,'calendar');if(info.state)due.dataset.state=info.state;meta.append(due);}
+   if(task.recurrence){const rec=chip('rec','','repeat');rec.title=task.recurrence;meta.append(rec);}
+   if(sub)meta.append(chip('sub',`${sub.done}/${sub.total}`,'subtask'));
+   if(depth===0&&task.parentId&&names.has(task.parentId))meta.append(chip('sub',names.get(task.parentId),'subtask'));
+   const tagsBox=document.createElement('div');tagsBox.className='tags';
+   for(const tag of task.tags||[])tagsBox.append(chip('tag',String(tag).replace(/^@/,''),'tag'));
    if(task.project&&view.kind!=='project')meta.append(chip('proj',task.project+' #'));
    box.onchange=async()=>{
     box.disabled=true;
@@ -195,7 +199,7 @@ function render(focusKey){
      const updated={...task,done:box.checked};await update(updated);status.textContent=updated.done?'Úkol přesunut do Hotové.':'Úkol znovu otevřen.';
     }catch{box.checked=task.done;report();}finally{box.disabled=false;}
    };
-   body.append(title);if(meta.childNodes.length)body.append(meta);li.append(box,body);list.append(li);
+   body.className='task-body';body.append(title);if(tagsBox.childNodes.length)body.append(tagsBox);if(meta.childNodes.length)body.append(meta);li.append(box,body);list.append(li);
   }
  }
  if(focusKey)[...list.querySelectorAll('.fold')].find(b=>b.dataset.key===focusKey)?.focus();

@@ -1,11 +1,11 @@
 export function projectDialog(saveProject, getProjects = () => []) {
   const dialog = document.createElement('dialog');
   dialog.setAttribute('aria-labelledby', 'project-dialog-title');
-  dialog.style.cssText = 'background:var(--card,Canvas);color:var(--ink,CanvasText);border:1px solid var(--line);border-radius:.8rem;padding:1.25rem;width:min(26rem,calc(100% - 2rem))';
-  dialog.innerHTML = '<h2 id="project-dialog-title">Nový projekt</h2><form><label>Název projektu<input name="projectName" required maxlength="120" autofocus></label><label>Nadřazený projekt<select name="parent"></select></label><p role="alert"></p><div><button type="submit">Vytvořit</button> <button type="button" data-cancel>Zrušit</button></div></form>';
+  dialog.style.cssText = 'width:min(26rem,calc(100% - 2rem))';
+  dialog.innerHTML = '<h2 id="project-dialog-title">Nový projekt</h2><form><label>Název projektu<input name="projectName" required maxlength="120" autofocus></label><label>Nadřazený projekt<select name="parent"></select></label><p role="alert"></p><div class="actions"><button type="button" data-cancel>Zrušit</button><button type="submit">Vytvořit</button></div></form>';
   const notice = document.createElement('div');
   notice.setAttribute('role', 'status');
-  notice.style.cssText = 'position:fixed;inset:auto 1rem 1rem auto;z-index:10;max-width:calc(100% - 2rem);background:var(--card,Canvas);color:var(--ink,CanvasText);border:1px solid var(--line);border-radius:.7rem';
+  notice.style.cssText = 'position:fixed;inset:auto 1rem 1rem auto;z-index:10;max-width:calc(100% - 2rem);background:var(--card,Canvas);color:var(--ink,CanvasText);border:1px solid var(--line);border-radius:var(--r)';
   document.body.append(dialog, notice);
   const form = dialog.querySelector('form');
   const input = form.elements.projectName;

@@ -1,8 +1,8 @@
 export function filterDialog({names, check, save, remove}) {
   const dialog = document.createElement('dialog');
   dialog.setAttribute('aria-labelledby', 'filter-dialog-title');
-  dialog.style.cssText = 'background:var(--card,Canvas);color:var(--ink,CanvasText);border:1px solid var(--line);border-radius:.8rem;padding:1.25rem;width:min(28rem,calc(100% - 2rem))';
-  dialog.innerHTML = '<h2 id="filter-dialog-title">Nový filtr</h2><form><label>Název filtru<input name="name" required maxlength="120" autofocus></label><label>Dotaz<input name="query" required maxlength="1000" placeholder="p1 &amp; @auto" autocomplete="off"></label><p class="hint">Stejná syntaxe jako ve vyhledávání.</p><p role="alert"></p><div><button type="submit">Uložit</button> <button type="button" data-cancel>Zrušit</button> <button type="button" data-delete hidden>Smazat</button></div></form>';
+  dialog.style.cssText = 'width:min(28rem,calc(100% - 2rem))';
+  dialog.innerHTML = '<h2 id="filter-dialog-title">Nový filtr</h2><form><label>Název filtru<input name="name" required maxlength="120" autofocus></label><label>Dotaz<input name="query" required maxlength="1000" placeholder="p1 &amp; @auto" autocomplete="off"></label><p class="hint">Stejná syntaxe jako ve vyhledávání.</p><p role="alert"></p><div class="actions"><button type="button" data-delete hidden>Smazat</button><button type="button" data-cancel>Zrušit</button><button type="submit">Uložit</button></div></form>';
   document.body.append(dialog);
   const form = dialog.querySelector('form'), title = dialog.querySelector('h2');
   const error = form.querySelector('[role=alert]'), submit = form.querySelector('[type=submit]');

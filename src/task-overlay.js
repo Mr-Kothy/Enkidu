@@ -1,21 +1,23 @@
 import {parseQuickAdd} from './quick-add.js';
 import {dayKey, projectTree} from './sidebar.js';
 import {validateRecurrence} from './recurrence.js';
+import {icon,iconNode} from './icons.js';
 
 const PRIORITIES = [
   {value: 1, label: 'Priorita 1', color: '#d1453b'}, {value: 2, label: 'Priorita 2', color: '#eb8909'},
   {value: 3, label: 'Priorita 3', color: '#246fe0'}, {value: 4, label: 'Priorita 4', color: '#8a8f98'}
 ];
 const CSS = `.add-row{display:flex;gap:.5rem;align-items:center;width:100%;border:0!important;background:transparent!important;color:var(--accent);font-weight:650;padding:.5rem 0;text-align:start}.add-row kbd{margin-inline-start:auto}
-.task-overlay{width:min(40rem,calc(100% - 2rem));margin:12vh auto auto;padding:1rem;border:1px solid var(--line);border-radius:.9rem;background:var(--card);color:var(--ink);overflow:visible;box-shadow:0 12px 40px rgb(0 0 0/.25)}.task-overlay::backdrop{background:rgb(0 0 0/.35)}
+.task-overlay{width:min(40rem,calc(100% - 2rem));margin:12vh auto auto;padding:1rem;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--card);color:var(--ink);overflow:visible;box-shadow:0 12px 40px rgb(0 0 0/.25)}.task-overlay::backdrop{background:rgb(0 0 0/.35)}
 .task-overlay form{margin:0}.ov-title{width:100%;border:0!important;background:transparent!important;font-size:1.15rem;padding:.4rem .2rem;outline:none}
 .ov-row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:.6rem;margin-top:.7rem}.ov-chips{display:flex;flex-wrap:wrap;gap:.4rem;position:relative;flex:1;min-width:12rem}
-.ov-chip{border:1px solid var(--line);border-radius:.5rem;background:var(--card);padding:.3rem .6rem;font-size:.9rem;max-width:14rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ov-chip:disabled{opacity:.5;cursor:default}
+.ov-chip{display:inline-flex;align-items:center;gap:.35rem;border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:.3rem .6rem;font-size:.9rem;max-width:14rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ov-chip:disabled{opacity:.5;cursor:default}
 .ov-chip[data-state=today]{color:var(--ok);border-color:var(--ok)}.ov-chip[data-state=overdue]{color:var(--danger);border-color:var(--danger)}.ov-x{border:0;background:transparent;padding:.3rem;margin-inline-start:-.4rem;color:var(--muted)}
-.ov-menu{position:absolute;z-index:5;min-width:13rem;max-width:min(22rem,90vw);max-height:16rem;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:.6rem;padding:.3rem;box-shadow:0 8px 24px rgb(0 0 0/.2)}
-.ov-menu button,.ov-menu label{display:flex;width:100%;gap:.5rem;align-items:center;text-align:start;border:0;background:transparent;padding:.35rem .5rem;border-radius:.4rem}.ov-menu button:hover,.ov-menu button:focus-visible,.ov-menu label:hover{background:var(--side)}
+.ov-menu{position:absolute;z-index:5;min-width:13rem;max-width:min(22rem,90vw);max-height:16rem;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:.3rem;box-shadow:0 8px 24px rgb(0 0 0/.2)}
+.ov-menu button,.ov-menu label{display:flex;width:100%;gap:.5rem;align-items:center;text-align:start;border:0;background:transparent;padding:.35rem .5rem;border-radius:var(--r)}.ov-menu button:hover,.ov-menu button:focus-visible,.ov-menu label:hover{background:var(--side)}
 .ov-menu .sub{padding-inline-start:1.6rem}.ov-menu .hint{color:var(--muted);font-size:.8rem;margin-inline-start:auto}.ov-menu input:not([type=checkbox]){margin:.2rem 0}
-.ov-actions{display:flex;gap:.4rem;align-items:center}.ov-cancel{border:0;background:transparent;font-size:1.1rem;color:var(--muted);padding:.4rem .6rem}.ov-submit{background:var(--danger)!important;color:#fff!important;border:0!important;border-radius:.5rem;padding:.45rem .9rem}.ov-error:empty{display:none}.ov-error{color:var(--danger);margin:.5rem 0 0;font-size:.9rem}`;
+.ov-actions{display:flex;gap:.4rem;align-items:center}.ov-cancel{border:0;background:transparent;font-size:1.1rem;color:var(--muted);padding:.4rem .6rem}.ov-submit{background:var(--danger)!important;color:#fff!important;border:0!important;border-radius:var(--r);padding:.45rem .9rem}.ov-error:empty{display:none}.ov-error{color:var(--danger);margin:.5rem 0 0;font-size:.9rem}
+.ov-chip .ic{width:1rem;height:1rem}.ov-x .ic{width:.9rem;height:.9rem}.ov-cancel{display:grid;place-items:center}.ov-actions{margin-inline-start:auto}.ov-menu button .ic{width:1rem;height:1rem}.ov-menu .hint .ic{width:.95rem;height:.95rem}`;
 
 const shift = (key, n) => { const [y, m, d] = key.split('-').map(Number); return dayKey(new Date(y, m - 1, d + n)); };
 const weekday = key => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).getDay(); };
@@ -45,7 +47,7 @@ export function extractTokens(text) {
 export function taskOverlay({context, save}) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
   const dialog = document.createElement('dialog'); dialog.className = 'task-overlay'; dialog.setAttribute('aria-label', 'Přidat úkol');
-  dialog.innerHTML = `<form><input class='ov-title' placeholder='Název úkolu, např. Zavolat zítra #Práce @tag p1' autocomplete='off' aria-label='Název úkolu'><div class='ov-row'><div class='ov-chips'></div><div class='ov-actions'><button type='button' class='ov-cancel' aria-label='Zavřít'>✕</button><button type='submit' class='ov-submit'>Přidat úkol</button></div></div><p class='ov-error' role='alert'></p></form>`;
+  dialog.innerHTML = `<form><input class='ov-title' placeholder='Název úkolu, např. Zavolat zítra #Práce @tag p1' autocomplete='off' aria-label='Název úkolu'><div class='ov-row'><div class='ov-chips'></div><div class='ov-actions'><button type='button' class='ov-cancel' aria-label='Zavřít'>${icon('x')}</button><button type='submit' class='ov-submit'>Přidat úkol</button></div></div><p class='ov-error' role='alert'></p></form>`;
   document.body.append(dialog);
   const form = dialog.querySelector('form'), input = dialog.querySelector('.ov-title'), chips = dialog.querySelector('.ov-chips');
   const error = dialog.querySelector('.ov-error'), submit = dialog.querySelector('.ov-submit');
@@ -61,11 +63,12 @@ export function taskOverlay({context, save}) {
     return [...seen.values()].sort((a, b) => a.localeCompare(b, 'cs'));
   };
   const hasTag = name => state.tags.some(t => t.toLocaleLowerCase('cs') === name.toLocaleLowerCase('cs'));
-  const tagText = () => '🏷' + (state.tags.length ? ' ' + state.tags.join(', ') : '');
+  const setChip = (b, ic, text) => { b.replaceChildren(); if (ic) b.append(iconNode(ic)); if (text) b.append(document.createTextNode(text)); };
+  const tagText = () => state.tags.join(', ');
 
   function item(parent, text, onClick, className = '', hint = '') {
     const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); if (className) b.className = className;
-    b.textContent = text; if (hint) { const h = document.createElement('span'); h.className = 'hint'; h.textContent = hint; b.append(h); }
+    b.textContent = text; if (hint) { const h = document.createElement('span'); h.className = 'hint'; if (hint === '\u2713') h.append(iconNode('check')); else h.textContent = hint; b.append(h); }
     b.onclick = onClick; parent.append(b); return b;
   }
   function openMenu(anchor, fill) {
@@ -80,22 +83,23 @@ export function taskOverlay({context, save}) {
   const choose = (change, focusId) => { change(); renderChips(focusId); };
 
   function chip(id, text, onClick, extra = {}) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'ov-chip'; b.dataset.id = id; b.textContent = text;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ov-chip'; b.dataset.id = id; setChip(b, extra.icon, text);
     b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false'); b.onclick = onClick;
-    for (const [k, v] of Object.entries(extra)) { if (k === 'label') b.setAttribute('aria-label', v); else if (k === 'disabled') b.disabled = v; else if (k === 'color') b.style.color = v; else b.dataset[k] = v; }
+    for (const [k, v] of Object.entries(extra)) { if (k === 'icon') continue; if (k === 'label') b.setAttribute('aria-label', v); else if (k === 'disabled') b.disabled = v; else if (k === 'color') b.style.color = v; else b.dataset[k] = v; }
     chips.append(b); return b;
   }
   function renderChips(focusId) {
     closeMenu(); chips.replaceChildren();
     const today = dayKey();
-    chip('parent', state.parent ? '↳ ' + state.parent.title : '＋', b => openMenu(b.currentTarget, fillParent), {label: 'Nadřazený úkol (podúkol)', title: 'Nadřazený úkol'});
-    chip('project', '# ' + (state.project || 'Inbox') + (state.section ? ' / ' + state.section : ''), b => openMenu(b.currentTarget, fillProject), {disabled: !!state.parent, label: 'Projekt a sekce'});
+    chip('parent', state.parent ? state.parent.title : '', b => openMenu(b.currentTarget, fillParent), {label: 'Nadřazený úkol (podúkol)', title: 'Nadřazený úkol', icon: state.parent ? 'subtask' : 'plus'});
+    chip('project', (state.project || 'Inbox') + (state.section ? ' / ' + state.section : ''), b => openMenu(b.currentTarget, fillProject), {disabled: !!state.parent, label: 'Projekt a sekce', icon: 'hash'});
     const dateInfo = state.day ? (state.day < today ? 'overdue' : state.day === today ? 'today' : '') : '';
-    chip('date', '📅 ' + (state.day ? dayLabel(state.day, today) : 'Datum') + (state.recurrence ? ' 🔁' : ''), b => openMenu(b.currentTarget, fillDate), dateInfo ? {state: dateInfo, label: 'Datum'} : {label: 'Datum'});
-    if (state.day) { const x = document.createElement('button'); x.type = 'button'; x.className = 'ov-x'; x.textContent = '✕'; x.setAttribute('aria-label', 'Zrušit datum'); x.onclick = () => choose(() => { state.day = ''; }, 'date'); chips.append(x); }
-    chip('tags', tagText(), b => openMenu(b.currentTarget, fillTags), {label: 'Štítky'});
+    const dateChip = chip('date', state.day ? dayLabel(state.day, today) : 'Datum', b => openMenu(b.currentTarget, fillDate), dateInfo ? {state: dateInfo, label: 'Datum', icon: 'calendar'} : {label: 'Datum', icon: 'calendar'});
+    if (state.recurrence) dateChip.append(iconNode('repeat'));
+    if (state.day) { const x = document.createElement('button'); x.type = 'button'; x.className = 'ov-x'; x.append(iconNode('x')); x.setAttribute('aria-label', 'Zrušit datum'); x.onclick = () => choose(() => { state.day = ''; }, 'date'); chips.append(x); }
+    chip('tags', tagText(), b => openMenu(b.currentTarget, fillTags), {label: 'Štítky', icon: 'tag'});
     const pr = PRIORITIES.find(p => p.value === state.priority);
-    chip('priority', '⚑' + (state.priority < 4 ? ' P' + state.priority : ''), b => openMenu(b.currentTarget, fillPriority), {label: 'Priorita', color: pr.color});
+    chip('priority', state.priority < 4 ? 'P' + state.priority : '', b => openMenu(b.currentTarget, fillPriority), {label: 'Priorita', color: pr.color, icon: 'flag'});
     if (focusId) chips.querySelector(`[data-id='${focusId}']`)?.focus();
   }
   function fillProject(m) {
@@ -120,7 +124,7 @@ export function taskOverlay({context, save}) {
     const apply = value => { const text = value.trim(), problem = validateRecurrence(text); if (problem) { msg.textContent = problem; return; } choose(() => { state.recurrence = text; if (text && !state.day) state.day = dayKey(); }, 'date'); };
     rec.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); apply(rec.value); } };
     m.append(rec, msg);
-    for (const [label, value] of [['Každý den', 'every day'], ['Každý týden', 'every week'], ['Každý měsíc', 'every month'], ['Každý pracovní den', 'every workday']]) item(m, '🔁 ' + label, () => apply(value), 'sub', state.recurrence === value ? '✓' : '');
+    for (const [label, value] of [['Každý den', 'every day'], ['Každý týden', 'every week'], ['Každý měsíc', 'every month'], ['Každý pracovní den', 'every workday']]) item(m, label, () => apply(value), 'sub', state.recurrence === value ? '✓' : '');
     if (state.recurrence) item(m, 'Bez opakování', () => choose(() => { state.recurrence = ''; }, 'date'));
   }
   function fillTags(m, anchor) {
@@ -129,17 +133,17 @@ export function taskOverlay({context, save}) {
       for (const name of allTags()) {
         const label = document.createElement('label'), box = document.createElement('input');
         box.type = 'checkbox'; box.checked = hasTag(name);
-        box.onchange = () => { if (box.checked) addTag(name); else state.tags = state.tags.filter(t => t.toLocaleLowerCase('cs') !== name.toLocaleLowerCase('cs')); anchor.textContent = tagText(); };
+        box.onchange = () => { if (box.checked) addTag(name); else state.tags = state.tags.filter(t => t.toLocaleLowerCase('cs') !== name.toLocaleLowerCase('cs')); setChip(anchor, 'tag', tagText()); };
         label.append(box, document.createTextNode(name)); m.append(label);
       }
       const add = document.createElement('input'); add.placeholder = 'Nový štítek + Enter'; add.setAttribute('aria-label', 'Nový štítek');
-      add.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); addTag(add.value); anchor.textContent = tagText(); rebuild(); m.querySelector('input:not([type=checkbox])')?.focus(); } };
+      add.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); addTag(add.value); setChip(anchor, 'tag', tagText()); rebuild(); m.querySelector('input:not([type=checkbox])')?.focus(); } };
       m.append(add);
     };
     rebuild();
   }
   function fillPriority(m) {
-    for (const p of PRIORITIES) { const b = item(m, '⚑ ' + p.label, () => choose(() => { state.priority = p.value; }, 'priority'), '', state.priority === p.value ? '✓' : ''); b.style.color = p.color; }
+    for (const p of PRIORITIES) { const b = item(m, p.label, () => choose(() => { state.priority = p.value; }, 'priority'), '', state.priority === p.value ? '✓' : ''); b.style.color = p.color; b.prepend(iconNode('flag')); }
   }
   function fillParent(m) {
     const search = document.createElement('input'); search.placeholder = 'Hledat nadřazený úkol…'; search.setAttribute('aria-label', 'Hledat nadřazený úkol');
