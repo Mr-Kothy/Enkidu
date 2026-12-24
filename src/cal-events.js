@@ -25,9 +25,21 @@ const CSS=`.cal-month{position:relative}
 .ev-row{list-style:none;margin:0;padding:0 0 0 .3rem}
 #ev-block{margin:0 0 .6rem}#ev-block[hidden]{display:none}
 #ev-block h2{margin:1.2rem 0 .3rem;font-size:1rem;padding-bottom:.35rem;border-bottom:1px solid var(--line)}
-.ev-pop{position:fixed;z-index:90;width:min(22rem,calc(100vw - 1rem));padding:.9rem;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:0 12px 32px rgb(0 0 0/.4);display:grid;gap:.3rem}
-.ev-pop h4{margin:0;font-size:1rem}.ev-pop p{margin:0;font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}.ev-pop .desc{color:var(--ink);white-space:pre-wrap;max-height:9rem;overflow:auto}
-.ev-pop a{color:var(--accent)}`;
+.cal-ev[data-past],.ev-bar[data-past],.ev-item[data-past]{opacity:.5}
+.ev-pop{position:fixed;z-index:90;width:min(23rem,calc(100vw - 1rem));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:0 16px 40px rgb(0 0 0/.45);overflow:hidden;animation:pop-in .14s ease-out}
+.ep-head{display:flex;gap:.75rem;padding:.9rem 1rem .75rem;background:color-mix(in srgb,var(--c) 14%,var(--card));border-bottom:1px solid var(--line)}
+.ep-bar{width:.3rem;border-radius:99px;background:var(--c);flex:none}
+.ep-title{margin:0;font-size:1.08rem;line-height:1.3;overflow-wrap:anywhere}
+.ep-cal{margin:.3rem 0 0;font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
+.ep-dot{width:.6rem;height:.6rem;border-radius:2px;background:var(--c);flex:none}
+.ep-chip{padding:.05rem .55rem;border-radius:99px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.ep-body{display:grid;gap:.7rem;padding:.85rem 1rem 1rem}
+.ep-row{display:grid;grid-template-columns:1.1rem minmax(0,1fr);gap:.65rem;align-items:start}
+.ep-row>.ic,.ep-row>.pin{color:var(--muted);margin-top:.15rem;font-size:.95rem;line-height:1}
+.ep-main{font-weight:600;overflow-wrap:anywhere}.ep-sub{color:var(--muted);font-size:.85rem;margin-top:.1rem}
+.ep-row a{color:var(--accent);overflow-wrap:anywhere}
+.ep-desc{white-space:pre-wrap;max-height:9rem;overflow:auto;font-size:.9rem;padding:.55rem .7rem;border-radius:var(--r);background:var(--side);overflow-wrap:anywhere}
+`;
 const st=document.createElement('style');st.textContent=CSS;document.head.append(st);
 const pad=n=>String(n).padStart(2,'0');
 const keyOf=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -59,19 +71,32 @@ function dayLabel(o,whole){
 const color=o=>o.color||'var(--accent)';
 let pop=null;
 const closePop=()=>{pop?.remove();pop=null;};
+function dur(o){
+ if(o.allDay||isMulti(o)||!(o.end>o.start))return '';
+ const m=Math.round((o.end-o.start)/60000),h=Math.floor(m/60),r=m%60;
+ return (h?h+' h':'')+(h&&r?' ':'')+(r?r+' min':'');
+}
 function showPop(o,anchor){
  closePop();
- const p=document.createElement('div');p.className='ev-pop';p.setAttribute('role','dialog');
- const h=document.createElement('h4');h.textContent=o.title;p.append(h);
- const when=document.createElement('p');
+ const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
+ const p=el('div','ev-pop');p.setAttribute('role','dialog');p.style.setProperty('--c',color(o));
+ const head=el('div','ep-head'),tw=el('div');head.append(el('span','ep-bar'),tw);
+ tw.append(el('h4','ep-title',o.title));
+ const cal=el('div','ep-cal');cal.append(el('i','ep-dot'));
+ cal.append(el('span','',o.calendar||'Kalendář'));
+ if(o.project)cal.append(el('span','ep-chip',o.project));
+ tw.append(cal);p.append(head);
+ const body=el('div','ep-body');
+ const row=(icon,main,sub)=>{const r=el('div','ep-row');if(typeof icon==='string'){r.append(el('span','pin',icon));}else r.append(icon);const w=el('div');if(main instanceof Node)w.append(main);else w.append(el('div','ep-main',main));if(sub)w.append(el('div','ep-sub',sub));r.append(w);return r;};
  const dfull=new Intl.DateTimeFormat('cs-CZ',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
- if(isMulti(o))when.textContent=rangeText(o)+(o.allDay?' · celý den':'');
- else when.textContent=dfull.format(o.start)+(o.allDay?' · celý den':' · '+hm(o.start)+(o.end>o.start?'–'+hm(o.end):''));
- p.append(when);
- const meta=document.createElement('p');meta.textContent=[o.calendar,o.project?'projekt '+o.project:''].filter(Boolean).join(' · ');p.append(meta);
- if(o.location){const l=document.createElement('p'),a=document.createElement('a');a.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(o.location);a.target='_blank';a.rel='noopener noreferrer';a.textContent='📍 '+o.location;l.append(a);p.append(l);}
- if(o.description){const d=document.createElement('p');d.className='desc';d.textContent=o.description.slice(0,600);p.append(d);}
- if(/^https?:\/\//i.test(o.url||'')){const a=document.createElement('a');a.href=o.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Otevřít odkaz';p.append(a);}
+ if(isMulti(o))body.append(row(iconNode('calendar'),rangeText(o),o.allDay?'celý den':''));
+ else{
+  body.append(row(iconNode('calendar'),dfull.format(o.start),o.allDay?'celý den':hm(o.start)+(o.end>o.start?' – '+hm(o.end):'')+(dur(o)?' · '+dur(o):'')));
+ }
+ if(o.location){const a=el('a','',o.location);a.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(o.location);a.target='_blank';a.rel='noopener noreferrer';body.append(row('📍',a,'Otevřít v Mapách'));}
+ if(o.description)body.append(el('div','ep-desc',o.description.slice(0,600)));
+ if(/^https?:\/\//i.test(o.url||'')){const a=el('a','','Otevřít odkaz');a.href=o.url;a.target='_blank';a.rel='noopener noreferrer';body.append(row(iconNode('open'),a));}
+ p.append(body);
  document.body.append(p);pop=p;
  const r=anchor.getBoundingClientRect(),w=p.offsetWidth,h2=p.offsetHeight;
  let left=r.right+8;if(left+w>innerWidth-8)left=r.left-w-8;
@@ -113,7 +138,7 @@ addEventListener('resize',closeCtx);
 window.enkiduEventMenu=eventMenu;
 function chip(o){
  const b=document.createElement('button');b.type='button';b.className='cal-chip cal-ev';b.style.setProperty('--c',color(o));
- if(o.allDay)b.dataset.allday='';if(o.first===false)b.dataset.cont='';
+ if(o.allDay)b.dataset.allday='';if(o.first===false)b.dataset.cont='';if(o.end<new Date())b.dataset.past='';
  const d=document.createElement('i');d.className='d';const t=document.createElement('span');t.className='t';t.textContent=o.title;b.append(d,t);
  if(!o.allDay){const tm=document.createElement('span');tm.className='tm';tm.textContent=hm(o.start);b.append(tm);}
  b.title=o.title+'  ·  '+(isMulti(o)?rangeText(o):dayLabel(o))+(o.calendar?'  ·  '+o.calendar:'');
@@ -122,6 +147,7 @@ function chip(o){
 }
 function item(o,whole,compact){
  const b=document.createElement('button');b.type='button';b.className='ev-item';b.style.setProperty('--c',color(o));
+ if(o.end<new Date())b.dataset.past='';
  const bar=document.createElement('span');bar.className='bar';const tm=document.createElement('span');tm.className='tm';tm.textContent=dayLabel(o,whole);
  const t=document.createElement('span');t.className='t';t.textContent=o.title;
  if(compact){b.classList.add('compact');b.append(bar,t);b.onclick=()=>showPop(o,b);ctxOn(b,o);return b;}
@@ -153,7 +179,7 @@ function fit(grid){
 }
 function makeBar(s,offPx){
  const o=s.o,b=document.createElement('button');b.type='button';b.className='ev-bar';b.style.setProperty('--c',color(o));
- if(s.capL)b.dataset.capl='';if(s.capR)b.dataset.capr='';
+ if(s.capL)b.dataset.capl='';if(s.capR)b.dataset.capr='';if(o.end<new Date())b.dataset.past='';
  const m=.3,l=s.capL?0:m,r=s.capR?0:m;
  b.style.top='calc('+(s.row*100/s.weeks)+'% + '+offPx+'px + '+(s.lane*LANE)+'rem)';
  b.style.left='calc('+(s.col*100/7)+'% + '+l+'rem)';

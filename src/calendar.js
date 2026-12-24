@@ -18,13 +18,17 @@ const CSS=`html .enkidu-layout main.cal-full{max-width:none;margin:0;padding:0;h
 .cal-tag i{width:.55rem;height:.55rem;border-radius:50%;background:var(--c)}
 .cal-tag[aria-pressed=true]{background:color-mix(in srgb,var(--c) 22%,transparent);border-color:var(--c)}
 .cal-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 19rem}
-.cal-month{display:flex;flex-direction:column;min-height:0;min-width:0}
-.cal-dow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;border-bottom:1px solid var(--line)}
+.cal-month{display:flex;flex-direction:column;min-height:0;min-width:0;overflow-y:auto;overscroll-behavior:contain}
+.cal-dow{position:sticky;top:0;z-index:5;background:var(--bg);flex:none;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;border-bottom:1px solid var(--line)}
 .cal-dow span{padding:.5rem .6rem;text-align:end}
-.cal-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+.cal-grid{flex:none;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:var(--row-h,7.5rem)}
 .cal-cell{min-width:0;min-height:0;overflow:hidden;border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line);padding:.2rem .35rem .25rem;display:flex;flex-direction:column;gap:.1rem;cursor:pointer}
 .cal-cell:nth-child(7n){border-inline-end:0}
-.cal-cell[data-other] .cal-num{color:var(--muted);opacity:.7}
+.cal-cell[data-alt]{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.cal-cell[data-mt]{border-top:2px solid color-mix(in srgb,var(--ink) 55%,transparent)}
+.cal-cell[data-ml]{border-inline-start:2px solid color-mix(in srgb,var(--ink) 55%,transparent)}
+.cal-cell[data-first] .cal-num{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent);font-weight:700}
+.cal-cell[data-today] .cal-num{background:var(--accent);color:var(--bg);font-weight:700}
 .cal-cell[data-selected]{background:color-mix(in srgb,var(--accent) 9%,transparent);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent) 70%,transparent)}
 .cal-cell[data-over]{background:color-mix(in srgb,var(--accent) 22%,transparent);box-shadow:inset 0 0 0 2px var(--accent)}
 .cal-num{align-self:flex-end;font-size:.95rem;min-width:1.7rem;height:1.7rem;display:grid;place-items:center;border-radius:99px;padding:0 .35rem;flex:none}
@@ -32,10 +36,10 @@ const CSS=`html .enkidu-layout main.cal-full{max-width:none;margin:0;padding:0;h
 .cal-list{display:flex;flex-direction:column;gap:.05rem;min-height:0}
 .cal-chip{display:flex;align-items:center;gap:.4rem;width:100%;text-align:start;border:0;border-radius:.3rem;padding:.08rem .2rem;font-size:.82rem;line-height:1.35;background:transparent;color:var(--ink);flex:none}
 .cal-chip:hover{background:var(--side)}
-.cal-chip .d{width:.7rem;height:.7rem;border-radius:50%;border:2px solid var(--c);flex:none;box-sizing:border-box}
+.cal-chip .d{width:.85rem;height:.85rem;border-radius:50%;border:2px solid var(--c);flex:none;box-sizing:border-box;cursor:pointer;background:color-mix(in srgb,var(--c) 10%,transparent)}.cal-chip .d:hover{background:color-mix(in srgb,var(--c) 35%,transparent)}
 .cal-chip .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cal-chip .tm{color:var(--muted);font-size:.74rem;flex:none;font-variant-numeric:tabular-nums}
-.cal-chip[data-done]{opacity:.55}.cal-chip[data-done] .t{text-decoration:line-through}.cal-chip[data-done] .d{background:var(--c)}
+.cal-chip[data-done]{opacity:.55}.cal-chip[data-done] .t{text-decoration:line-through}.cal-chip[data-done] .d{background:var(--c) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E") center/80% no-repeat}
 .cal-more{font-size:.76rem;color:var(--muted);padding-inline:.2rem;flex:none}
 .cal-side{border-inline-start:1px solid var(--line);padding:1rem 1rem 6rem;overflow:auto;background:var(--side);min-width:0}
 .cal-side h3{margin:0;font-size:1.05rem}.cal-side h3::first-letter{text-transform:uppercase}.cal-side .sub{margin:.1rem 0 .8rem;color:var(--muted);font-size:.85rem}
@@ -51,7 +55,7 @@ const CSS=`html .enkidu-layout main.cal-full{max-width:none;margin:0;padding:0;h
 .cal-quick{position:fixed;z-index:70;width:min(20rem,calc(100vw - 1rem));margin:0;padding:.7rem;background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:0 10px 30px rgb(0 0 0/.35);display:grid;gap:.5rem;animation:pop-in .14s ease-out}
 .cal-quick h4{margin:0;font-size:.85rem;color:var(--muted);font-weight:600}.cal-quick .row{display:flex;gap:.4rem}.cal-quick input{flex:1}
 @media(max-width:900px){.cal-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.cal-side{border-inline-start:0;border-top:1px solid var(--line);max-height:42vh;padding-bottom:5rem}}
-@media(max-width:700px){html .enkidu-layout main.cal-full{height:auto;min-height:calc(100dvh - 3.2rem)}.cal-grid{grid-auto-rows:minmax(4rem,auto)}.cal-list{flex-direction:row;flex-wrap:wrap;gap:.2rem}.cal-chip{width:.6rem;height:.6rem;padding:0;border-radius:50%;background:var(--c)}.cal-chip .t,.cal-chip .tm,.cal-chip .d{display:none}.cal-more{display:none}.cal-bar{padding:.6rem .8rem}.cal-tags{padding:.5rem .8rem}.cal-seg,.cal-search{display:none}}`;
+@media(max-width:700px){html .enkidu-layout main.cal-full{height:calc(100dvh - 3.2rem);min-height:0}.cal-grid{grid-auto-rows:5rem}.cal-list{flex-direction:row;flex-wrap:wrap;gap:.2rem}.cal-chip{width:.6rem;height:.6rem;padding:0;border-radius:50%;background:var(--c)}.cal-chip .t,.cal-chip .tm,.cal-chip .d{display:none}.cal-more{display:none}.cal-bar{padding:.6rem .8rem}.cal-tags{padding:.5rem .8rem}.cal-seg,.cal-search{display:none}}`;
 const style=document.createElement('style');style.textContent=CSS;document.head.append(style);
 const main=document.querySelector('main'), nav=document.querySelector('.enkidu-layout nav'), menu=nav.closest('details');
 const pane=document.createElement('main');pane.className='cal-full';pane.hidden=true;
@@ -62,7 +66,7 @@ const tabIcon=document.createElement('span');tabIcon.className='ico';tabIcon.set
 const tabName=document.createElement('span');tabName.className='name';tabName.textContent='Kalendář';
 tab.append(tabIcon,tabName);
 const $=s=>pane.querySelector(s);
-const titleEl=$('.cal-title'),tagsEl=$('.cal-tags'),gridEl=$('.cal-grid'),sideEl=$('.cal-side'),statusEl=$('.cal-status'),doneBox=$('[data-done]'),searchEl=$('.cal-search');
+const monthEl=$('.cal-month'),dowEl=$('.cal-dow'),titleEl=$('.cal-title'),tagsEl=$('.cal-tags'),gridEl=$('.cal-grid'),sideEl=$('.cal-side'),statusEl=$('.cal-status'),doneBox=$('[data-done]'),searchEl=$('.cal-search');
 $('.cal-dow').replaceChildren(...['Po','Út','St','Čt','Pá','So','Ne'].map(n=>{const s=document.createElement('span');s.textContent=n;return s;}));
 const KEY='enkidu-cal';
 let st={tags:[],done:false};try{const v=JSON.parse(localStorage.getItem(KEY)||'{}');if(v&&typeof v==='object')st={tags:Array.isArray(v.tags)?v.tags.filter(x=>typeof x==='string'):[],done:!!v.done};}catch{}
@@ -101,37 +105,87 @@ function renderTags(){
 }
 function chip(t){
  const b=document.createElement('button');b.type='button';b.className='cal-chip';
- const d=document.createElement('i');d.className='d';const tt=document.createElement('span');tt.className='t';tt.textContent=t.title;b.append(d,tt);
+ const d=document.createElement('i');d.className='d';d.setAttribute('role','checkbox');d.setAttribute('aria-checked',String(!!t.done));d.setAttribute('aria-label',(t.done?'Znovu otevřít: ':'Dokončit: ')+t.title);
+ const tt=document.createElement('span');tt.className='t';tt.textContent=t.title;b.append(d,tt);
  const time=taskTime(t);if(time){const tm=document.createElement('span');tm.className='tm';tm.textContent=time;b.append(tm);}
  b.title=(time?time+'  ':'')+t.title+((t.tags||[]).length?'  ·  '+t.tags.map(tagName).join(', '):'');
  b.style.setProperty('--c',colorOf(t));if(t.done)b.dataset.done='';b.draggable=true;b.dataset.id=String(t.id);
+ d.onclick=async e=>{
+  e.stopPropagation();e.preventDefault();const a=api();
+  try{
+   if(!t.done&&t.recurrence){let next='';try{next=nextOccurrence(t.recurrence,t.day,dayKey());}catch{}if(next){await a.patch(t,{day:next});say('Opakující se úkol posunut na '+fmtDay(next,{day:'numeric',month:'long'})+'.');renderAll();return;}}
+   await a.patch(t,{done:!t.done});
+  }catch{say('Úkol se nepodařilo uložit.');}
+  renderAll();
+ };
  b.onclick=e=>{e.stopPropagation();select(t.day);api()?.openDetail(t);};
  b.ondragstart=e=>{drag=t;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','enkidu-task:'+t.id);};
  b.ondragend=()=>{drag=null;gridEl.querySelectorAll('[data-over]').forEach(c=>c.removeAttribute('data-over'));};
  return b;
 }
+const MS=3;
+let anchor=new Date(month),wS=-2,wE=10,pendingScroll=null,focusMonth=null;
+const rowH=()=>gridEl.firstElementChild?.offsetHeight||120;
+const rangeStart=()=>{const f=new Date(anchor.getFullYear(),anchor.getMonth()+wS,1);return new Date(f.getFullYear(),f.getMonth(),1-(f.getDay()+6)%7);};
+const rangeEnd=()=>{const l=new Date(anchor.getFullYear(),anchor.getMonth()+wE+1,0);return new Date(l.getFullYear(),l.getMonth(),l.getDate()+6-(l.getDay()+6)%7);};
+function setTitleFor(m){
+ titleEl.replaceChildren();const b=document.createElement('b');b.textContent=new Intl.DateTimeFormat('cs-CZ',{month:'long'}).format(m);const yr=document.createElement('span');yr.textContent=String(m.getFullYear());titleEl.append(b,' ',yr);
+}
 function renderGrid(){
- const y=month.getFullYear(),m=month.getMonth(),offset=(new Date(y,m,1).getDay()+6)%7,count=new Date(y,m+1,0).getDate(),weeks=Math.ceil((offset+count)/7),by=dated(),today=dayKey();
- const mn=new Intl.DateTimeFormat('cs-CZ',{month:'long'}).format(month);
- titleEl.replaceChildren();const b=document.createElement('b');b.textContent=mn;const yr=document.createElement('span');yr.textContent=String(y);titleEl.append(b,' ',yr);
+ const keep=monthEl.scrollTop,by=dated(),today=dayKey(),s=rangeStart(),e=rangeEnd(),total=Math.round((e-s)/86400000)+1;
+ if(!focusMonth)focusMonth=new Date(month);
  gridEl.replaceChildren();
- for(let i=0;i<weeks*7;i++){
-  const d=new Date(y,m,1-offset+i),key=dayKey(d),cell=document.createElement('div');
+ const frag=document.createDocumentFragment();
+ for(let i=0;i<total;i++){
+  const d=new Date(s.getFullYear(),s.getMonth(),s.getDate()+i),key=dayKey(d),cell=document.createElement('div');
   cell.className='cal-cell';cell.setAttribute('role','gridcell');cell.dataset.day=key;
-  if(d.getMonth()!==m)cell.dataset.other='';if(key===today)cell.dataset.today='';if(key===selected)cell.dataset.selected='';
+  if(key===today)cell.dataset.today='';if(key===selected)cell.dataset.selected='';
+  if(d.getMonth()%2)cell.dataset.alt='';if(d.getDate()===1)cell.dataset.first='';
+  if(key<today)cell.dataset.past='';
+  if(i>=7&&new Date(d.getFullYear(),d.getMonth(),d.getDate()-7).getMonth()!==d.getMonth())cell.dataset.mt='';
+  if(i%7>0&&new Date(d.getFullYear(),d.getMonth(),d.getDate()-1).getMonth()!==d.getMonth())cell.dataset.ml='';
   const num=document.createElement('span');num.className='cal-num';num.textContent=d.getDate()===1?d.getDate()+'. '+new Intl.DateTimeFormat('cs-CZ',{month:'short'}).format(d):String(d.getDate());
   const list=document.createElement('div');list.className='cal-list';
   for(const t of by.get(key)||[])list.append(chip(t));
   cell.append(num,list);
   cell.onclick=()=>select(key);
-  cell.ondblclick=e=>quickAdd(key,e.clientX,e.clientY);
-  cell.ondragover=e=>{if(!drag)return;e.preventDefault();e.dataTransfer.dropEffect='move';cell.dataset.over='';};
+  cell.ondblclick=ev=>quickAdd(key,ev.clientX,ev.clientY);
+  cell.ondragover=ev=>{if(!drag)return;ev.preventDefault();ev.dataTransfer.dropEffect='move';cell.dataset.over='';};
   cell.ondragleave=()=>cell.removeAttribute('data-over');
-  cell.ondrop=async e=>{if(!drag)return;e.preventDefault();cell.removeAttribute('data-over');const t=drag;drag=null;if(t.day===key)return;try{await api().patch(t,{day:key});say('Úkol přesunut na '+fmtDay(key,{day:'numeric',month:'long'})+'.');}catch{say('Úkol se nepodařilo přesunout.');}renderAll();};
-  gridEl.append(cell);
+  cell.ondrop=async ev=>{if(!drag)return;ev.preventDefault();cell.removeAttribute('data-over');const t=drag;drag=null;if(t.day===key)return;try{await api().patch(t,{day:key});say('Úkol přesunut na '+fmtDay(key,{day:'numeric',month:'long'})+'.');}catch{say('Úkol se nepodařilo přesunout.');}renderAll();};
+  frag.append(cell);
  }
+ gridEl.append(frag);
+ setTitleFor(focusMonth);
+ if(pendingScroll){const t=pendingScroll;pendingScroll=null;scrollToMonth(t,false);}else monthEl.scrollTop=keep;
  fit();
 }
+function scrollToMonth(m,smooth){
+ const key=dayKey(new Date(m.getFullYear(),m.getMonth(),1)),idx=[...gridEl.children].findIndex(c=>c.dataset.day===key);
+ if(idx<0)return;
+ const top=Math.floor(idx/7)*rowH();
+ if(smooth)monthEl.scrollTo({top,behavior:'smooth'});else monthEl.scrollTop=top;
+}
+let scrollRaf=0;
+function onScroll(){
+ if(scrollRaf||!visible)return;
+ scrollRaf=requestAnimationFrame(()=>{
+  scrollRaf=0;
+  const rh=rowH(),n=gridEl.children.length;if(!n)return;
+  const r=Math.min(Math.floor(n/7)-1,Math.max(0,Math.floor((monthEl.scrollTop+rh*0.5)/rh)));
+  const cell=gridEl.children[r*7+3];
+  if(cell){const [y,m]=cell.dataset.day.split('-').map(Number);if(!focusMonth||focusMonth.getFullYear()!==y||focusMonth.getMonth()!==m-1){focusMonth=new Date(y,m-1,1);month=new Date(focusMonth);setTitleFor(focusMonth);}}
+  if(monthEl.scrollTop<rh*3&&wS>-120){
+   const topKey=gridEl.children[r*7].dataset.day,off=monthEl.scrollTop-r*rh;
+   wS-=MS;renderGrid();
+   const idx=[...gridEl.children].findIndex(c=>c.dataset.day===topKey);
+   if(idx>=0)monthEl.scrollTop=Math.floor(idx/7)*rh+off;
+  }else if(monthEl.scrollTop+monthEl.clientHeight>monthEl.scrollHeight-rh*3&&wE<240){
+   wE+=MS;renderGrid();
+  }
+ });
+}
+monthEl.addEventListener('scroll',onScroll,{passive:true});
 function fit(){
  if(!visible||matchMedia('(max-width:700px)').matches)return;
  for(const cell of gridEl.children){
@@ -196,9 +250,15 @@ function renderSide(){
 }
 function select(key){selected=key;gridEl.querySelectorAll('[data-selected]').forEach(c=>c.removeAttribute('data-selected'));gridEl.querySelector('[data-day="'+key+'"]')?.setAttribute('data-selected','');renderSide();}
 function renderAll(){if(!visible)return;renderTags();renderGrid();renderSide();}
-function shiftMonth(n){month=new Date(month.getFullYear(),month.getMonth()+n,1);renderAll();}
+function shiftMonth(n){
+ const t=new Date((focusMonth||month).getFullYear(),(focusMonth||month).getMonth()+n,1);
+ const k=(t.getFullYear()-anchor.getFullYear())*12+t.getMonth()-anchor.getMonth();
+ focusMonth=t;month=new Date(t);
+ if(k<wS+2||k>wE-2){if(k<wS+2)wS=k-3;if(k>wE-2)wE=k+4;pendingScroll=t;renderAll();}
+ else{setTitleFor(t);scrollToMonth(t,true);}
+}
 pane.querySelectorAll('[data-shift]').forEach(b=>{b.onclick=()=>shiftMonth(Number(b.dataset.shift));});
-pane.querySelector('[data-today]').onclick=()=>{const n=new Date();month=new Date(n.getFullYear(),n.getMonth(),1);selected=dayKey();renderAll();};
+pane.querySelector('[data-today]').onclick=()=>{const n=new Date();month=new Date(n.getFullYear(),n.getMonth(),1);anchor=new Date(month);focusMonth=new Date(month);wS=-2;wE=10;selected=dayKey();pendingScroll=new Date(month);renderAll();};
 doneBox.onchange=()=>{st.done=doneBox.checked;saveSt();renderAll();};
 searchEl.addEventListener('input',()=>renderAll());
 document.addEventListener('keydown',e=>{
@@ -215,7 +275,7 @@ new MutationObserver(decorate).observe(nav,{childList:true});decorate();
 function show(open){
  visible=open;main.hidden=open;pane.hidden=!open;document.body.dataset.calendar=open?'open':'';
  if(!open){tab.removeAttribute('aria-current');closeQuick();}
- if(open){decorate();renderAll();if(matchMedia('(max-width:700px)').matches){menu.open=false;menu.querySelector('summary').focus();}}
+ if(open){decorate();pendingScroll=new Date(focusMonth||month);renderAll();if(matchMedia('(max-width:700px)').matches){menu.open=false;menu.querySelector('summary').focus();}}
 }
 nav.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b!==tab&&!b.classList.contains('more-btn')&&visible)show(false);},true);
 tab.onclick=()=>show(true);
