@@ -1,0 +1,131 @@
+const J=JSON.stringify, lc=s=>String(s??'').toLocaleLowerCase('cs');
+export const SEP='\u0000', INBOX_KEY='__inbox__';
+export const FIELDS=['title','body','due','prio','tags','done','place'];
+export const sectionKey=(p,n)=>p+SEP+n;
+const pn=k=>k===INBOX_KEY?'':k, pk=n=>n===''?INBOX_KEY:n;
+const tagsNorm=a=>[...new Set((a||[]).map(t=>String(t).replace(/^@/,'').trim()).filter(Boolean))].sort((x,y)=>x.localeCompare(y,'cs'));
+export function normLocal(t,taskByLocal){
+ const pl=t.parentId==null?null:taskByLocal.get(String(t.parentId));
+ return {title:String(t.title||'').trim(),body:t.bodyMarkdown||'',due:{day:t.day||'',rec:t.recurrence||''},prio:t.priority??4,tags:tagsNorm(t.tags),done:!!t.done,
+  place:{project:t.project||'',section:t.section||'',parent:t.parentId==null?null:(pl?pl.todoist_id:'local:'+t.parentId)}};
+}
+export function normRemote(r,projName,secName){
+ const due=r.due?{day:String(r.due.date||'').slice(0,10),rec:r.due.is_recurring?(r.due.string||''):''}:{day:'',rec:''};
+ return {title:String(r.content||'').trim(),body:r.description||'',due,prio:5-(Number(r.priority)||1),tags:tagsNorm(r.labels),done:!!r.checked,
+  place:{project:projName(r.project_id),section:r.section_id?secName(r.section_id):'',parent:r.parent_id||null}};
+}
+export function merge3(L,R,B){
+ const M={},conf=[];
+ for(const f of FIELDS){
+  const l=J(L[f]),r=J(R[f]),b=B?J(B[f]):null;
+  if(l===r)M[f]=L[f];
+  else if(b!==null&&l===b)M[f]=R[f];
+  else if(b!==null&&r===b)M[f]=L[f];
+  else{M[f]=R[f];conf.push(f);}
+ }
+ return {M,conf};
+}
+const depthSort=(rows,id,parent)=>{
+ const byId=new Map(rows.map(r=>[id(r),r])),depth=new Map();
+ const d=(r,seen=new Set())=>{const k=id(r);if(depth.has(k))return depth.get(k);if(seen.has(k))return 0;seen.add(k);const p=parent(r),pr=p!=null?byId.get(p):null;const v=pr?d(pr,seen)+1:0;depth.set(k,v);return v;};
+ return [...rows].sort((a,b)=>d(a)-d(b));
+};
+export function plan({local,links,remote,selected}){
+ const out={projects:{createRemote:[],createLocal:[],link:[]},sections:{createRemote:[],createLocal:[],link:[]},tasks:{createRemote:[],createLocal:[],updateLocal:[],updateRemote:[],touch:[]},conflicts:0,warnings:[],skipped:0,autoLinked:0,maps:{}};
+ const sel=new Set([...selected].map(lc)),inSel=n=>sel.has(lc(n));
+ const lp=new Map(),rp=new Map(),ls=new Map(),tl=new Map(),tr=new Map(),projById=new Map(),secById=new Map();
+ for(const l of links.project||[]){lp.set(l.local_key,l);rp.set(l.todoist_id,l);projById.set(l.todoist_id,pn(l.local_key));}
+ for(const l of links.section||[]){const [p,n]=l.local_key.split(SEP);ls.set(l.local_key,l);secById.set(l.todoist_id,{project:p,name:n});}
+ for(const l of links.task||[]){tl.set(String(l.local_key),l);tr.set(l.todoist_id,l);}
+ const localByLc=new Map([['','']]);
+ for(const p of local.projects||[])if(p.name)localByLc.set(lc(p.name),p.name);
+ for(const t of local.tasks||[])if(t.project)localByLc.set(lc(t.project),t.project);
+ const seenP=new Set(),pending=[];
+ for(const p of remote.projects||[]){
+  if(p.is_deleted||p.is_archived)continue;
+  const inbox=!!(p.inbox_project||p.is_inbox_project),ex=rp.get(p.id);
+  if(ex){if(!inbox&&p.name!==pn(ex.local_key))out.warnings.push('Projekt „'+pn(ex.local_key)+'“ je v Todoistu přejmenovaný na „'+p.name+'“ – přejmenování se nesynchronizuje.');continue;}
+  const name=inbox?'':p.name;
+  if(!inSel(name))continue;
+  const k=lc(name);
+  if(seenP.has(k)){out.warnings.push('V Todoistu jsou dva projekty se jménem „'+name+'“ – druhý se přeskočí.');continue;}
+  seenP.add(k);
+  const loc=localByLc.get(k);
+  if(loc!==undefined){projById.set(p.id,loc);out.projects.link.push({name:loc,todoistId:p.id});}
+  else{projById.set(p.id,name);const e={name,todoistId:p.id,parentId:p.parent_id||null,parentName:null};out.projects.createLocal.push(e);pending.push(e);}
+ }
+ for(const e of pending)e.parentName=e.parentId?(projById.get(e.parentId)??null):null;
+ const linkedP=new Set([...lp.keys(),...out.projects.link.map(x=>pk(x.name))]);
+ const localRows=new Map((local.projects||[]).map(p=>[p.name,p]));
+ for(const name of localByLc.values()){
+  if(name===''||!inSel(name)||linkedP.has(pk(name)))continue;
+  const par=localRows.get(name)?.parent||null;
+  out.projects.createRemote.push({name,parentName:par&&inSel(par)?par:null});
+ }
+ out.projects.createRemote=depthSort(out.projects.createRemote,x=>x.name,x=>x.parentName);
+ const localSec=new Map();
+ const addSec=(p,n)=>{if(!n)return;localSec.set(lc(p)+SEP+lc(n),{project:p,name:n});};
+ for(const s of local.sections||[])addSec(s.project||'',s.name);
+ for(const t of local.tasks||[])addSec(t.project||'',t.section);
+ const linkedS=new Set(ls.keys());
+ (remote.sections||[]).forEach((s,idx)=>{
+  if(s.is_deleted||s.is_archived||secById.has(s.id))return;
+  const pr=projById.get(s.project_id);
+  if(pr===undefined||!inSel(pr))return;
+  const loc=localSec.get(lc(pr)+SEP+lc(s.name));
+  if(loc){secById.set(s.id,{project:loc.project,name:loc.name});linkedS.add(sectionKey(loc.project,loc.name));out.sections.link.push({project:loc.project,name:loc.name,todoistId:s.id});}
+  else{secById.set(s.id,{project:pr,name:s.name});out.sections.createLocal.push({project:pr,name:s.name,todoistId:s.id,order:idx});}
+ });
+ for(const v of localSec.values()){
+  if(!inSel(v.project)||linkedS.has(sectionKey(v.project,v.name)))continue;
+  out.sections.createRemote.push({project:v.project,name:v.name});
+ }
+ const projName=id=>projById.get(id),secName=id=>secById.get(id)?.name??'';
+ const incoming=new Map((remote.items||[]).map(i=>[i.id,i]));
+ const remoteTask=new Set();
+ const unl=new Map(),tkey=(pr,sc,title)=>[lc(pr),lc(sc),lc(String(title).trim())].join(SEP);
+ for(const r of remote.items||[]){
+  if(tr.has(r.id)||r.is_deleted||r.checked)continue;
+  const pr=projName(r.project_id);if(pr===undefined||!inSel(pr))continue;
+  const k=tkey(pr,secName(r.section_id),r.content);
+  if(!unl.has(k))unl.set(k,[]);unl.get(k).push(r);
+ }
+ for(const t of local.tasks||[]){
+  if(t.done||tl.has(String(t.id))||!inSel(t.project||''))continue;
+  const arr=unl.get(tkey(t.project||'',t.section||'',t.title));
+  if(!arr||!arr.length)continue;
+  const r=arr.shift(),pseudo={local_key:String(t.id),todoist_id:r.id,snapshot:null};
+  tl.set(String(t.id),pseudo);tr.set(r.id,pseudo);out.autoLinked++;
+ }
+ for(const t of local.tasks||[]){
+  if(!inSel(t.project||''))continue;
+  const link=tl.get(String(t.id));
+  if(!link){if(t.done)out.skipped++;else out.tasks.createRemote.push({localId:t.id,norm:normLocal(t,tl)});continue;}
+  remoteTask.add(link.todoist_id);
+  const r=incoming.get(link.todoist_id);
+  if(r&&r.is_deleted){out.warnings.push('Úkol „'+t.title+'“ je v Todoistu smazaný – v Enkidu zůstává.');continue;}
+  const Lc=normLocal(t,tl),B=link.snapshot&&link.snapshot.title!==undefined?link.snapshot:null;
+  let Rc=B;
+  if(r){
+   if(projName(r.project_id)===undefined){out.warnings.push('Úkol „'+t.title+'“ byl v Todoistu přesunut mimo vybrané projekty – přeskočeno.');continue;}
+   Rc=normRemote(r,projName,secName);
+  }
+  if(!Rc)continue;
+  const {M,conf}=merge3(Lc,Rc,B);
+  if(conf.length)out.conflicts++;
+  const cl=FIELDS.filter(f=>J(M[f])!==J(Lc[f])),cr=FIELDS.filter(f=>J(M[f])!==J(Rc[f]));
+  if(cl.length)out.tasks.updateLocal.push({localId:t.id,todoistId:link.todoist_id,M,fields:cl});
+  if(cr.length)out.tasks.updateRemote.push({localId:t.id,todoistId:link.todoist_id,M,fields:cr});
+  if(!cl.length&&!cr.length&&(!B||J(M)!==J(B)))out.tasks.touch.push({localId:t.id,todoistId:link.todoist_id,M});
+ }
+ for(const r of remote.items||[]){
+  if(tr.has(r.id)||remoteTask.has(r.id)||r.is_deleted||r.checked)continue;
+  if(projName(r.project_id)===undefined||!inSel(projName(r.project_id)))continue;
+  out.tasks.createLocal.push({todoistId:r.id,order:r.child_order??0,item:r,norm:normRemote(r,projName,secName)});
+ }
+ out.tasks.createLocal=depthSort(out.tasks.createLocal.sort((a,b)=>a.order-b.order),x=>x.todoistId,x=>x.item.parent_id||null);
+ out.tasks.createRemote=depthSort(out.tasks.createRemote,x=>String(x.localId),x=>x.norm.place.parent&&String(x.norm.place.parent).startsWith('local:')?x.norm.place.parent.slice(6):null);
+ out.maps.projRemote=new Map([...projById].map(([id,name])=>[name,id]));
+ out.maps.secRemote=new Map([...secById].map(([id,s])=>[sectionKey(s.project,s.name),id]));
+ return out;
+}

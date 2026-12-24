@@ -63,6 +63,7 @@ async function start(){
 }
 const ready=start();
 export async function openTasks(){await ready;if(!user)return local();return {cloud:true,close(){}};}
+export async function cloud(){await ready;return user?{client,user}:null;}
 export async function tasksOperation(db,mode,action){
  if(!db.cloud)return transaction(db,mode,action);
  return action({
