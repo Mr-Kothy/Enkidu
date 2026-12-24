@@ -1,4 +1,4 @@
-const FAV='enkidu-favorites', COL='enkidu-colors', CAL='enkidu-calendars', TT='enkidu-tasktimes', CV='enkidu-calview', NAMES={[FAV]:'favorites',[COL]:'colors',[CAL]:'calendars',[TT]:'tasktimes',[CV]:'calview'}, KEYS=[FAV,COL,CAL,TT,CV];
+const FAV='enkidu-favorites', COL='enkidu-colors', CAL='enkidu-calendars', TT='enkidu-tasktimes', CV='enkidu-calview', PN='enkidu-projnotes', NAMES={[FAV]:'favorites',[COL]:'colors',[CAL]:'calendars',[TT]:'tasktimes',[CV]:'calview',[PN]:'projnotes'}, KEYS=[FAV,COL,CAL,TT,CV,PN];
 let cloud=null, timer=0;
 const read=k=>{try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}};
 const raw=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
@@ -14,6 +14,8 @@ export function getCalConfig(){const v=read(CAL);return {list:Array.isArray(v.li
 export function setCalConfig(c){write(CAL,{list:c.list||[],proxy:c.proxy||''});}
 export function getSlot(id){const v=read(TT)[String(id)];return v&&typeof v==='object'?v:null;}
 export function setSlot(id,slot){const all=read(TT),k=String(id);if(slot&&(slot.time||slot.dur))all[k]={time:slot.time||'',dur:slot.dur||0};else delete all[k];write(TT,all);}
+export const getNote=n=>String(read(PN)[String(n)]||'');
+export function setNote(n,t){const all=read(PN),k=String(n);if(String(t).trim())all[k]=String(t);else delete all[k];write(PN,all);}
 const CVD={days:7,from:'week',start:8,end:24,only:true,hours:0,dur:90};
 export function getCalView(){
  const v=read(CV),n=(x,a,b,d)=>{x=Number(x);return Number.isFinite(x)?Math.min(b,Math.max(a,Math.round(x))):d;};
