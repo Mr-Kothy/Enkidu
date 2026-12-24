@@ -20,6 +20,47 @@ const byPosition=list=>list.sort((x,y)=>(x.position??0)-(y.position??0));
 const fullRows=()=>{const names=new Set(projectRows.map(p=>p.name));return [...projectRows,...[...new Set(tasks.map(t=>t.project).filter(Boolean))].filter(n=>!names.has(n)).map(name=>({name,parent:null,position:0}))];};
 const allProjects=()=>[...new Set([...projectRows.map(p=>p.name),...tasks.map(t=>t.project)].filter(Boolean))];
 try{const raw=JSON.parse(localStorage.getItem(FOLD));if(Array.isArray(raw))folded=new Set(raw.filter(x=>typeof x==='string'));}catch{}
+const SORTK='enkidu-sort';
+let sorts={};
+try{const o=JSON.parse(localStorage.getItem(SORTK));if(o&&typeof o==='object'&&!Array.isArray(o))sorts=o;}catch{}
+const SORTS=[['manual','Ruční pořadí'],['date','Podle termínu'],['priority','Podle priority'],['az','Název A–Z'],['za','Název Z–A'],['new','Nejnovější první']];
+const cs=(a,b)=>String(a).localeCompare(String(b),'cs');
+const idDesc=(a,b)=>{const x=Number(a.id),y=Number(b.id);return Number.isFinite(x)&&Number.isFinite(y)?y-x:cs(b.id,a.id);};
+const byPos=(a,b)=>(a.position??0)-(b.position??0);
+function sortRows(rows,mode){
+ const f={date:(a,b)=>(a.day?(b.day?cs(a.day,b.day):-1):(b.day?1:0))||byPos(a,b),priority:(a,b)=>((a.priority??4)-(b.priority??4))||byPos(a,b),az:(a,b)=>cs(a.title,b.title),za:(a,b)=>cs(b.title,a.title),new:idDesc}[mode];
+ return f?[...rows].sort(f):rows;
+}
+function sortIcon(){
+ const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');
+ s.setAttribute('class','ic');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','1.8');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');s.setAttribute('aria-hidden','true');
+ p.setAttribute('d','M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3');s.append(p);return s;
+}
+let sortMenu=null,sortAnchor=null;
+const closeSort=()=>{sortMenu?.remove();sortMenu=null;sortAnchor=null;};
+function openSort(btn,key){
+ if(sortMenu&&sortAnchor===btn){closeSort();return;}
+ closeSort();
+ const m=document.createElement('div');m.className='ctx-menu ctx2';m.setAttribute('role','menu');
+ const h=document.createElement('h3');h.textContent='Řazení v sekci';m.append(h);
+ const cur=sorts[key]||'manual';
+ for(const [id,label] of SORTS){
+  const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');
+  if(id===cur)b.append(iconNode('check'));else{const sp=document.createElement('span');sp.style.cssText='display:inline-block;width:1.1rem;flex:none';b.append(sp);}
+  b.append(document.createTextNode(label));
+  b.onclick=()=>{if(id==='manual')delete sorts[key];else sorts[key]=id;try{localStorage.setItem(SORTK,JSON.stringify(sorts));}catch{}closeSort();render();};
+  m.append(b);
+ }
+ m.style.left='0px';m.style.top='0px';document.body.append(m);sortMenu=m;sortAnchor=btn;
+ const r=btn.getBoundingClientRect(),w=m.offsetWidth,hh=m.offsetHeight;
+ m.style.left=Math.max(8,Math.min(r.right-w,innerWidth-w-8))+'px';
+ m.style.top=Math.max(8,Math.min(r.bottom+4,innerHeight-hh-8))+'px';
+ m.querySelector('button')?.focus({preventScroll:true});
+}
+document.addEventListener('pointerdown',e=>{if(sortMenu&&!sortMenu.contains(e.target)&&!e.target.closest?.('.sort-btn'))closeSort();},true);
+document.addEventListener('keydown',e=>{if(sortMenu&&e.key==='Escape')closeSort();});
+addEventListener('resize',closeSort);
+const expandSearch=q=>q.split(/([&|!(),])/).map(p=>/^\s*[@#\/]/.test(p)&&!p.includes('*')?p.replace(/(\s*)$/,'*$1'):p).join('');
 const css=document.createElement('style');
 css.textContent="#search-box{margin:0 0 1rem}#search-box p{margin:.4rem 0 0;color:var(--muted);font-size:.85rem}#tasks[data-view=search]:empty::after{content:none}";
 document.head.append(css);
@@ -143,7 +184,7 @@ function searchGroups(today){
  const q=searchInput.value.trim();searchHint.textContent='';
  if(!q)return [];
  try{
-  const lists=runFilter(q,tasks,{today});
+  const lists=runFilter(expandSearch(q),tasks,{today});
   return lists.map((rows,i)=>({label:lists.length>1?`Seznam ${i+1}`:'',rows}));
  }catch(e){
   if(!(e instanceof FilterError))throw e;
@@ -157,6 +198,7 @@ function filterGroups(name,today){
  catch(e){if(!(e instanceof FilterError))throw e;status.textContent='Filtr „'+name+'“: '+e.message;return [];}
 }
 function render(focusKey){
+ closeSort();
  side.refresh(tasks,projectRows,filterList);
  const view=side.current(), today=dayKey();
  searchBox.hidden=view.kind!=='search';list.dataset.view=view.kind;
@@ -175,10 +217,15 @@ function render(focusKey){
    head.className='section-head';if(drop){head.dataset.drop='section';head.dataset.project=drop.project;head.dataset.section=drop.section;if(sortable){head.draggable=true;head.dataset.drag='section';head.dataset.id=JSON.stringify([drop.project,drop.section]);}}toggle.type='button';toggle.className='fold';toggle.dataset.key=key;toggle.innerHTML=icon('chevron');
    toggle.setAttribute('aria-expanded',String(!isFolded));toggle.setAttribute('aria-label',(isFolded?'Rozbalit: ':'Sbalit: ')+groupLabel);
    toggle.onclick=()=>{if(isFolded)folded.delete(key);else folded.add(key);try{localStorage.setItem(FOLD,JSON.stringify([...folded]));}catch{}render(key);};
-   h.textContent=groupLabel;head.append(toggle,h,chip('count',String(rows.length)));list.append(head);
+   h.textContent=groupLabel;head.append(toggle,h,chip('count',String(rows.length)));
+   const sb=document.createElement('button'), mode=sorts[key]||'manual';
+   sb.type='button';sb.className='sort-btn';sb.append(sortIcon());if(mode!=='manual')sb.dataset.active='';
+   sb.title='Řazení: '+(SORTS.find(x=>x[0]===mode)?.[1]||'');sb.setAttribute('aria-label','Řazení úkolů v sekci '+groupLabel);sb.setAttribute('aria-haspopup','menu');
+   sb.onclick=e=>{e.stopPropagation();openSort(sb,key);};
+   head.append(sb);list.append(head);
   }
   if(isFolded)continue;
-  for(const {task,depth} of arrange(rows)){
+  for(const {task,depth} of arrange(groupLabel?sortRows(rows,sorts[key]):rows)){
    const li=document.createElement('li'), box=document.createElement('input'), body=document.createElement('div'), title=document.createElement('button'), meta=document.createElement('div'), sub=progress.get(task.id);
    li.className='task';li.draggable=true;li.dataset.drag='task';li.dataset.drop='task';li.dataset.id=String(task.id);li.dataset.priority=String(task.priority??4);if(task.done)li.dataset.done='';
    li.style.paddingInlineStart=Math.min(depth,5)*1.7+'rem';
