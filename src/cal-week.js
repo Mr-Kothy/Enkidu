@@ -1,10 +1,11 @@
-import {getColor,getSlot,setSlot,getCalView} from './prefs.js';
+import {getColor,setSlot,getCalView} from './prefs.js';
 import {taskTime,taskDuration} from './task-time.js';
 let HOUR=48,N=7,R0=0,R1=1440;
 const SNAP=15,LANE=22,GUT='3.2rem';
+function boot(){
 const pane=document.querySelector('main.cal-full');
 const body=pane?.querySelector('.cal-body'),monthEl=pane?.querySelector('.cal-month'),titleEl=pane?.querySelector('.cal-title'),gridEl=pane?.querySelector('.cal-grid'),statusEl=pane?.querySelector('.cal-status');
-if(pane&&body&&monthEl&&titleEl&&gridEl){
+if(!(pane&&body&&monthEl&&titleEl&&gridEl))return false;
 const CSS=`.cal-toggle{display:none!important}
 .cal-body:not([data-mode=week]) .cal-week{display:none}
 .cal-body[data-mode=week] .cal-month{display:none}
@@ -141,7 +142,7 @@ function bindTask(el,t,kind){
    if(over&&over.classList.contains('wk-col')){
     const s=clamp(snap(minAt(over,ev.clientY)-grab),R0,R1-dur0);
     ghost.style.top=((s-R0)*HOUR/60)+'px';ghost.style.height=Math.max(dur0*HOUR/60,18)+'px';ghost.style.left='2px';ghost.style.right='2px';
-    ghost.textContent=fmt(s)+'–'+fmt(s+dur0);ghost.dataset.s=String(s);
+    ghost.textContent=fmt(s)+'–'+fmt(s+dur0);
    }
   };
   const done=ev=>{
@@ -328,4 +329,6 @@ window.addEventListener('enkidu:fab-drop',e=>{
 },true);
 if(mode==='week')setMode('week');
 window.enkiduWeek={render,setMode};
+return true;
 }
+if(!boot()){let n=0;const t=setInterval(()=>{if(boot()||++n>200)clearInterval(t);},150);}

@@ -3,7 +3,7 @@ const CSS=`.fab{display:grid!important;touch-action:none;cursor:grab;user-select
 .enkidu-layout nav .add-task{display:none}
 .enkidu-layout main:not(.cal-full){padding-bottom:6rem}`;
 const style=document.createElement('style');style.textContent=CSS;document.head.append(style);
-const fab=document.querySelector('.fab');
+let fab=null;
 const api=()=>window.enkidu;
 const dayKey=()=>{const d=new Date();return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-');};
 function targetAt(x,y){
@@ -65,7 +65,8 @@ function quickAdd(t,x,y){
  f.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closeQuick();}});
 }
 document.addEventListener('pointerdown',e=>{if(quick&&!quick.contains(e.target)&&!e.target.closest?.('.fab'))closeQuick();},true);
-if(fab){
+function initFab(){
+fab=document.querySelector('.fab');if(!fab)return false;
  fab.title='Přidat úkol (přetažením na den, projekt nebo štítek ho rovnou vytvoří tam)';
  let st=null,suppress=false,over=null;
  const clear=()=>{if(over){over.el.removeAttribute(over.attr);over=null;}};
@@ -90,4 +91,6 @@ if(fab){
  };
  fab.addEventListener('pointerup',end);fab.addEventListener('pointercancel',end);
  fab.addEventListener('click',e=>{if(suppress){e.stopImmediatePropagation();e.preventDefault();}},true);
+ return true;
 }
+if(!initFab()){let n=0;const t=setInterval(()=>{if(initFab()||++n>200)clearInterval(t);},150);}

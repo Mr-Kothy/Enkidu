@@ -1,4 +1,3 @@
-const nav=document.querySelector('.enkidu-layout nav');
 const api=()=>window.enkiduCalendars;
 const CSS=`.cal-toggle-pop{position:fixed;z-index:80;width:min(20rem,calc(100vw - 1rem));max-height:min(26rem,70vh);overflow:auto;padding:.7rem .8rem;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:0 12px 32px rgb(0 0 0/.4)}
 .cal-toggle-pop h3{margin:0 0 .4rem;font-size:1rem}.cal-toggle-pop h4{margin:.7rem 0 .2rem;font-size:.78rem;color:var(--muted);font-weight:600}
@@ -33,8 +32,8 @@ function open(tab){
  p.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';p.style.top=Math.max(8,Math.min(r.bottom+6,innerHeight-h-8))+'px';
  p.querySelector('input')?.focus({preventScroll:true});
 }
-nav.addEventListener('click',e=>{
- const tab=e.target.closest?.('button.cal-tab');
+document.addEventListener('click',e=>{
+ const tab=e.target.closest?.('.enkidu-layout nav button.cal-tab');
  if(!tab||document.body.dataset.calendar!=='open')return;
  e.stopImmediatePropagation();e.preventDefault();
  if(pop&&anchor===tab)close();else open(tab);
@@ -43,4 +42,5 @@ document.addEventListener('pointerdown',e=>{if(pop&&!pop.contains(e.target)&&!e.
 document.addEventListener('keydown',e=>{if(pop&&e.key==='Escape')close();});
 document.addEventListener('enkidu:calendars',()=>{if(pop&&anchor?.isConnected){const x=pop.style.left,y=pop.style.top;const p=build();pop.replaceWith(p);pop=p;p.style.left=x;p.style.top=y;}});
 new MutationObserver(()=>{if(pop&&document.body.dataset.calendar!=='open')close();}).observe(document.body,{attributes:true,attributeFilter:['data-calendar']});
-nav.querySelectorAll('.cal-sub').forEach(n=>n.remove());
+const sweep=()=>document.querySelectorAll('.enkidu-layout nav .cal-sub').forEach(x=>x.remove());
+sweep();setTimeout(sweep,2000);
