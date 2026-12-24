@@ -41,6 +41,6 @@ nav.addEventListener('click',e=>{
 },true);
 document.addEventListener('pointerdown',e=>{if(pop&&!pop.contains(e.target)&&!e.target.closest?.('button.cal-tab'))close();},true);
 document.addEventListener('keydown',e=>{if(pop&&e.key==='Escape')close();});
-document.addEventListener('enkidu:calendars',()=>{if(pop&&anchor?.isConnected){const a=anchor,x=pop.style.left,y=pop.style.top;const p=build();pop.replaceWith(p);pop=p;p.style.left=x;p.style.top=y;}});
-setInterval(()=>{if(pop&&document.body.dataset.calendar!=='open')close();},500);
+document.addEventListener('enkidu:calendars',()=>{if(pop&&anchor?.isConnected){const x=pop.style.left,y=pop.style.top;const p=build();pop.replaceWith(p);pop=p;p.style.left=x;p.style.top=y;}});
+new MutationObserver(()=>{if(pop&&document.body.dataset.calendar!=='open')close();}).observe(document.body,{attributes:true,attributeFilter:['data-calendar']});
 nav.querySelectorAll('.cal-sub').forEach(n=>n.remove());
