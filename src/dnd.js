@@ -123,8 +123,8 @@ export function enableDnd({plan, onDrop}) {
     e.preventDefault(); clear(); onDrop(p);
   });
   document.addEventListener('dragend', () => { drag?.el.removeAttribute('data-dragging'); drag = null; clear(); });
-  let timer = 0, active = false, sx = 0, sy = 0, last = null, holder = null;
-  const finish = () => { clearTimeout(timer); timer = 0; if (holder) { holder.draggable = true; holder = null; } if (drag && active) drag.el.removeAttribute('data-dragging'); if (active) drag = null; active = false; last = null; clear(); };
+  let timer = 0, active = false, sx = 0, sy = 0, last = null, holder = null, menuTimer = 0, opened = null;
+  const finish = () => { clearTimeout(timer); timer = 0; clearTimeout(menuTimer); menuTimer = 0; if (opened) { opened.open = false; opened = null; } if (holder) { holder.draggable = true; holder = null; } if (drag && active) drag.el.removeAttribute('data-dragging'); if (active) drag = null; active = false; last = null; clear(); };
   document.addEventListener('touchstart', e => {
     finish();
     if (e.touches.length !== 1 || drag) return;
@@ -141,7 +141,10 @@ export function enableDnd({plan, onDrop}) {
     if (!active) { if (Math.hypot(t.clientX - sx, t.clientY - sy) > 8) { clearTimeout(timer); timer = 0; } return; }
     e.preventDefault(); last = {x: t.clientX, y: t.clientY};
     if (t.clientY < 70) scrollBy(0, -14); else if (t.clientY > innerHeight - 70) scrollBy(0, 14);
-    const el = document.elementFromPoint(t.clientX, t.clientY)?.closest('[data-drop]');
+    const under = document.elementFromPoint(t.clientX, t.clientY), sum = under?.closest('aside summary');
+    if (sum && !opened && !menuTimer && matchMedia('(max-width:700px)').matches) menuTimer = setTimeout(() => { menuTimer = 0; const d = sum.closest('details'); if (d && !d.open) { d.open = true; opened = d; } }, 450);
+    else if (!sum && menuTimer) { clearTimeout(menuTimer); menuTimer = 0; }
+    const el = under?.closest('[data-drop]');
     const p = el && plan(drag, targetOf({clientY: t.clientY}, el));
     if (!p) { clear(); return; }
     if (over !== el) { clear(); over = el; el.setAttribute('data-drop-over', ''); }
