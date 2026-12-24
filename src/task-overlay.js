@@ -47,10 +47,10 @@ export function extractTokens(text) {
 export function taskOverlay({context, save}) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
   const dialog = document.createElement('dialog'); dialog.className = 'task-overlay'; dialog.setAttribute('aria-label', 'Přidat úkol');
-  dialog.innerHTML = `<form><input class='ov-title' placeholder='Název úkolu, např. Zavolat zítra #Práce @tag p1' autocomplete='off' aria-label='Název úkolu'><div class='ov-row'><div class='ov-chips'></div><div class='ov-actions'><button type='button' class='ov-cancel' aria-label='Zavřít'>${icon('x')}</button><button type='submit' class='ov-submit'>Přidat úkol</button></div></div><p class='ov-error' role='alert'></p></form>`;
+  dialog.innerHTML = `<form><div class='ov-field'><div class='ov-mirror' aria-hidden='true'></div><input class='ov-title' placeholder='Název úkolu, např. Zavolat zítra #Práce @tag p1' autocomplete='off' aria-label='Název úkolu'></div><div class='ov-row'><div class='ov-chips'></div><div class='ov-actions'><button type='button' class='ov-cancel' aria-label='Zavřít'>${icon('x')}</button><button type='submit' class='ov-submit'>Přidat úkol</button></div></div><p class='ov-error' role='alert'></p></form>`;
   document.body.append(dialog);
   const form = dialog.querySelector('form'), input = dialog.querySelector('.ov-title'), chips = dialog.querySelector('.ov-chips');
-  const error = dialog.querySelector('.ov-error'), submit = dialog.querySelector('.ov-submit');
+  const error = dialog.querySelector('.ov-error'), submit = dialog.querySelector('.ov-submit'), mirror = dialog.querySelector('.ov-mirror');
   let ctx, state, menu = null, busy = false;
 
   const closeMenu = () => { if (menu) { menu.remove(); menu = null; } chips.querySelectorAll('[aria-expanded=true]').forEach(b => b.setAttribute('aria-expanded', 'false')); };
@@ -160,16 +160,33 @@ export function taskOverlay({context, save}) {
   }
 
   function parseText() {
-    const draft = parseQuickAdd(input.value) || {};
-    const tokens = extractTokens(draft.title ?? input.value);
-    return {...tokens, day: draft.day || '', project: draft.project || ''};
+    const pre = extractTokens(input.value);
+    const draft = parseQuickAdd(pre.title) || {};
+    return {title: draft.title ?? pre.title, tags: pre.tags, priority: pre.priority, day: draft.day || '', project: draft.project || ''};
   }
+  function refreshMirror() {
+    const text = input.value, words = parseText().title.split(' ').filter(Boolean);
+    let j = 0, last = 0; mirror.replaceChildren();
+    for (const m of text.matchAll(/\S+/g)) {
+      const w = m[0];
+      if (m.index > last) mirror.append(text.slice(last, m.index));
+      if (words[j] === w) { j++; mirror.append(w); }
+      else {
+        const mk = document.createElement('mark');
+        mk.className = /^@/.test(w) ? 'tag' : /^p[1-4]$/i.test(w) ? 'prio' : /^#/.test(w) ? 'project' : 'date';
+        mk.textContent = w; mirror.append(mk);
+      }
+      last = m.index + w.length;
+    }
+    mirror.append(text.slice(last)); mirror.scrollLeft = input.scrollLeft;
+  }
+  input.addEventListener('scroll', () => { mirror.scrollLeft = input.scrollLeft; });
   input.addEventListener('input', () => {
     const t = parseText();
     if (t.day) state.day = t.day;
     if (t.project && !state.parent) { state.project = t.project; state.section = ''; }
     if (t.priority) state.priority = t.priority;
-    t.tags.forEach(addTag); renderChips();
+    t.tags.forEach(addTag); renderChips(); refreshMirror();
   });
   let downOutside = false;
   const outside = e => { const r = dialog.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
@@ -198,7 +215,7 @@ export function taskOverlay({context, save}) {
       if (dialog.open) return;
       ctx = context(); const d = ctx.defaults || {};
       state = {day: d.day || '', project: d.project || '', section: '', tags: [...(d.tags || [])], priority: 4, parent: null, recurrence: ''};
-      input.value = ''; error.textContent = ''; renderChips(); dialog.showModal(); input.focus();
+      input.value = ''; error.textContent = ''; renderChips(); refreshMirror(); dialog.showModal(); input.focus();
     }
   };
 }

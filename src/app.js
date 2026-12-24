@@ -1,6 +1,7 @@
 import {openTasks,tasksOperation,addProject,moveProject,saveProjectOrder,addSection,listProjectRows,listSections,listFilters,saveFilter,deleteFilter} from './storage.js';
 import {dayKey,sidebar,taskGroups} from './sidebar.js';
 import {icon,iconNode} from './icons.js';
+import {getColor} from './prefs.js';
 import {taskDetail} from './task-detail.js';
 import {projectDialog} from './project-dialog.js';
 import {runFilter,FilterError} from './filter.js';
@@ -187,8 +188,8 @@ function render(focusKey){
    if(sub)meta.append(chip('sub',`${sub.done}/${sub.total}`,'subtask'));
    if(depth===0&&task.parentId&&names.has(task.parentId))meta.append(chip('sub',names.get(task.parentId),'subtask'));
    const tagsBox=document.createElement('div');tagsBox.className='tags';
-   for(const tag of task.tags||[])tagsBox.append(chip('tag',String(tag).replace(/^@/,''),'tag'));
-   if(task.project&&view.kind!=='project')meta.append(chip('proj',task.project+' #'));
+   for(const tag of task.tags||[]){const nm=String(tag).replace(/^@/,''),tc=chip('tag',nm,'tag'),col=getColor('t',nm);if(col)tc.style.color=col;tagsBox.append(tc);}
+   if(task.project&&view.kind!=='project'){const pc=chip('proj',task.project+' #'),col=getColor('p',task.project);if(col)pc.style.color=col;meta.append(pc);}
    box.onchange=async()=>{
     box.disabled=true;
     try{
@@ -201,6 +202,24 @@ function render(focusKey){
    };
    body.className='task-body';body.append(title);if(tagsBox.childNodes.length)body.append(tagsBox);if(meta.childNodes.length)body.append(meta);li.append(box,body);list.append(li);
   }
+ }
+ if(view.kind==='project'){
+  const li=document.createElement('li');li.className='add-section';
+  const btn=document.createElement('button');btn.type='button';btn.className='add-section-btn';btn.append(iconNode('plus'),'Přidat oddíl');
+  btn.onclick=()=>{
+   const form=document.createElement('form'),inp=document.createElement('input'),ok=document.createElement('button'),no=document.createElement('button');
+   form.className='add-section-form';inp.maxLength=120;inp.placeholder='Název oddílu';inp.setAttribute('aria-label','Název oddílu');
+   ok.type='submit';ok.textContent='Přidat';no.type='button';no.textContent='Zrušit';no.onclick=()=>render();
+   form.append(inp,no,ok);li.replaceChildren(form);inp.focus();
+   form.onsubmit=async e=>{
+    e.preventDefault();const name=inp.value.trim();if(!name)return;
+    if(sectionList.some(s=>s.project===view.label&&s.name.toLocaleLowerCase('cs')===name.toLocaleLowerCase('cs'))){status.textContent='Oddíl s tímto názvem už v projektu je.';inp.focus();return;}
+    ok.disabled=true;
+    try{const position=Math.max(0,...sectionList.filter(s=>s.project===view.label).map(s=>s.position??0))+1024;await addSection(db,{project:view.label,name,position});sectionList.push({project:view.label,name,position});status.textContent='Oddíl přidán.';render();}
+    catch{ok.disabled=false;status.textContent='Oddíl se nepodařilo uložit.';}
+   };
+  };
+  li.append(btn);list.append(li);
  }
  if(focusKey)[...list.querySelectorAll('.fold')].find(b=>b.dataset.key===focusKey)?.focus();
 }
