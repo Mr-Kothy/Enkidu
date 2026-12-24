@@ -1,4 +1,4 @@
-const FAV='enkidu-favorites', COL='enkidu-colors', CAL='enkidu-calendars', NAMES={[FAV]:'favorites',[COL]:'colors',[CAL]:'calendars'}, KEYS=[FAV,COL,CAL];
+const FAV='enkidu-favorites', COL='enkidu-colors', CAL='enkidu-calendars', TT='enkidu-tasktimes', NAMES={[FAV]:'favorites',[COL]:'colors',[CAL]:'calendars',[TT]:'tasktimes'}, KEYS=[FAV,COL,CAL,TT];
 let cloud=null, timer=0;
 const read=k=>{try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}};
 const raw=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
@@ -12,6 +12,8 @@ export const isFav=(kind,name)=>!!read(FAV)[key(kind,name)];
 export function toggleFav(kind,name){const all=read(FAV),k=key(kind,name);if(all[k])delete all[k];else all[k]=1;write(FAV,all);return !!all[k];}
 export function getCalConfig(){const v=read(CAL);return {list:Array.isArray(v.list)?v.list.filter(c=>c&&typeof c==='object'&&c.id&&c.url):[],proxy:typeof v.proxy==='string'?v.proxy:''};}
 export function setCalConfig(c){write(CAL,{list:c.list||[],proxy:c.proxy||''});}
+export function getSlot(id){const v=read(TT)[String(id)];return v&&typeof v==='object'?v:null;}
+export function setSlot(id,slot){const all=read(TT),k=String(id);if(slot&&(slot.time||slot.dur))all[k]={time:slot.time||'',dur:slot.dur||0};else delete all[k];write(TT,all);}
 export async function bindCloud(api){
  try{
   const remote=await api.load();

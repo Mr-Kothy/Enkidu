@@ -19,6 +19,7 @@ const CSS=`.cal-month{position:relative}
 .ev-item .bar{align-self:stretch;border-radius:2px;background:var(--c,var(--accent))}
 .ev-item .tm{color:var(--muted);font-size:.82rem;font-variant-numeric:tabular-nums}
 .ev-item .t{overflow-wrap:anywhere}
+.ev-item.compact{grid-template-columns:.25rem minmax(0,1fr);padding:.3rem .2rem}
 .ev-item .sub{grid-column:3;color:var(--muted);font-size:.78rem}
 .ev-row{list-style:none;margin:0;padding:0 0 0 .3rem}
 #ev-block{margin:0 0 .6rem}#ev-block[hidden]{display:none}
@@ -67,7 +68,7 @@ function showPop(o,anchor){
  else when.textContent=dfull.format(o.start)+(o.allDay?' · celý den':' · '+hm(o.start)+(o.end>o.start?'–'+hm(o.end):''));
  p.append(when);
  const meta=document.createElement('p');meta.textContent=[o.calendar,o.project?'projekt '+o.project:''].filter(Boolean).join(' · ');p.append(meta);
- if(o.location){const l=document.createElement('p');l.textContent='📍 '+o.location;p.append(l);}
+ if(o.location){const l=document.createElement('p'),a=document.createElement('a');a.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(o.location);a.target='_blank';a.rel='noopener noreferrer';a.textContent='📍 '+o.location;l.append(a);p.append(l);}
  if(o.description){const d=document.createElement('p');d.className='desc';d.textContent=o.description.slice(0,600);p.append(d);}
  if(/^https?:\/\//i.test(o.url||'')){const a=document.createElement('a');a.href=o.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Otevřít odkaz';p.append(a);}
  document.body.append(p);pop=p;
@@ -87,10 +88,11 @@ function chip(o){
  b.onclick=e=>{e.stopPropagation();showPop(o,b);};
  return b;
 }
-function item(o,whole){
+function item(o,whole,compact){
  const b=document.createElement('button');b.type='button';b.className='ev-item';b.style.setProperty('--c',color(o));
  const bar=document.createElement('span');bar.className='bar';const tm=document.createElement('span');tm.className='tm';tm.textContent=dayLabel(o,whole);
  const t=document.createElement('span');t.className='t';t.textContent=o.title;
+ if(compact){b.classList.add('compact');b.append(bar,t);b.onclick=()=>showPop(o,b);return b;}
  b.append(bar,tm,t);
  const sub=[isMulti(o)?rangeText(o):'',o.calendar,o.location].filter(Boolean).join(' · ');
  if(sub){const s=document.createElement('span');s.className='sub';s.textContent=sub;b.append(s);}
@@ -214,7 +216,7 @@ function injectList(){
   if(!evs.length){block.hidden=true;return;}
   const h=document.createElement('h2');h.textContent='Události';block.append(h);
   const ul=document.createElement('ul');ul.className='ev-list';
-  for(const o of evs){const li=document.createElement('li');li.append(item(o,true));ul.append(li);}
+  for(const o of evs){const li=document.createElement('li');li.append(item(o,true,true));ul.append(li);}
   block.append(ul);block.hidden=false;return;
  }
  clear();
@@ -239,9 +241,10 @@ function injectList(){
    if(after)after.before(head);else list.append(head);
   }
   let ref=head;
-  for(const o of by.get(k)){const li=document.createElement('li');li.className='ev-row';li.append(item(o,false));ref.after(li);ref=li;}
+  for(const o of by.get(k)){const li=document.createElement('li');li.className='ev-row';li.append(item(o,false,true));ref.after(li);ref=li;}
  }
 }
+window.enkiduEventPopup=showPop;
 function all(){injectGrid();injectSide();injectList();}
 const watched=new Set();
 function watch(sel,fn,filter){

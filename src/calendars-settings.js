@@ -58,6 +58,8 @@ function build(){
  const render=()=>{
   pane.replaceChildren();
   pane.append(el('p','set-note','Přidej odkaz na kalendář (u iCloudu: Sdílet kalendář → Veřejný kalendář → zkopíruj odkaz, může být webcal://). Události se jen zobrazují, nic se do kalendáře nezapisuje. Každý kalendář patří pod jeden projekt.'));
+  const dn=document.querySelector('.cal-toggle input[data-done]');
+  if(dn){const dl=el('label','set-check');const dc=el('input');dc.type='checkbox';dc.checked=dn.checked;dc.onchange=()=>{dn.checked=dc.checked;dn.dispatchEvent(new Event('change',{bubbles:true}));};dl.append(dc,document.createTextNode('Zobrazovat v kalendáři i hotové úkoly'));pane.append(dl);}
   const list=api().list();ids=list.map(c=>c.id).join();
   for(const c of list)pane.append(card(c));
   const form=el('form','cal-add-form');

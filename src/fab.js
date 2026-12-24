@@ -9,7 +9,7 @@ const dayKey=()=>{const d=new Date();return [d.getFullYear(),d.getMonth()+1,d.ge
 function targetAt(x,y){
  for(const n of document.elementsFromPoint(x,y)){
   if(n===fab||fab.contains(n))continue;
-  let el=n.closest?.('.cal-cell');if(el)return {el,kind:'day',day:el.dataset.day,attr:'data-over'};
+  let el=n.closest?.('.cal-cell,.wk-col,.wk-adcell');if(el)return {el,kind:'day',day:el.dataset.day,attr:'data-over'};
   el=n.closest?.('[data-ctx=label]');if(el)return {el,kind:'label',name:el.dataset.name,attr:'data-drop-over'};
   el=n.closest?.('[data-ctx=project]');if(el)return {el,kind:'project',name:el.dataset.name,attr:'data-drop-over'};
   el=n.closest?.('nav [data-drop=inbox]');if(el)return {el,kind:'inbox',attr:'data-drop-over'};
