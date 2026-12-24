@@ -1,0 +1,4 @@
+<!doctype html>
+<html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Enkidu – Inbox</title>
+<style>body{font:1rem system-ui;max-width:42rem;margin:3rem auto;padding:0 1rem}form,label{display:grid;gap:.5rem}form{max-width:30rem}input,button{font:inherit;padding:.45rem}li{margin:.5rem 0}li label{display:flex;align-items:center}small{color:#555}</style>
+<main><h1>Inbox</h1><form id="add"><label>Nový úkol<input id="quick" placeholder="Připravit osnovu zítra #Práce" required></label><label>Název<input id="title" required></label><label>Den<input id="day" type="date"></label><label>Projekt<input id="project"></label><button>Přidat úkol</button></form><p id="status" role="status"></p><ul id="tasks"></ul></main><script type="module" src="./src/app.js"></script></html>
