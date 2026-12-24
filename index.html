@@ -1,4 +1,16 @@
 <!doctype html>
-<html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Enkidu – Inbox</title>
-<style>body{font:1rem system-ui;max-width:42rem;margin:3rem auto;padding:0 1rem}form,label{display:grid;gap:.5rem}form{max-width:30rem}input,button{font:inherit;padding:.45rem}li{margin:.5rem 0}li label{display:flex;align-items:center}small{color:#555}</style>
-<main><h1>Inbox</h1><form id="add"><label>Nový úkol<input id="quick" placeholder="Připravit osnovu zítra #Práce" required></label><label>Název<input id="title" required></label><label>Den<input id="day" type="date"></label><label>Projekt<input id="project"></label><button>Přidat úkol</button></form><p id="status" role="status"></p><ul id="tasks"></ul></main><script type="module" src="./src/app.js"></script></html>
+<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Enkidu – Inbox</title>
+<style>
+:root{color-scheme:light dark;font:1rem system-ui;--accent:light-dark(#5542b0,#b9aaff);--line:light-dark(#dddbe6,#494653)}*{box-sizing:border-box}body{margin:0;background:Canvas;color:CanvasText}header,main{max-width:48rem;margin:auto;padding:1rem}header{border-bottom:1px solid var(--line);font-weight:700}main{padding-top:2rem}h1{margin-top:0}details{border:1px solid var(--line);border-radius:.7rem;padding:.8rem}summary{cursor:pointer;color:var(--accent);font-weight:650}summary kbd{float:right}form{display:grid;gap:.8rem;margin-top:1rem}label{display:grid;gap:.25rem}input,button{font:inherit;padding:.5rem}button{justify-self:start;cursor:pointer}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.6rem}ul{padding:0;list-style:none}li{border-bottom:1px solid var(--line);padding:.75rem 0}li label{display:flex;align-items:center;gap:.6rem}li label:has(input:checked){opacity:.65;text-decoration:line-through}#tasks:empty::after{content:'Zatím tu nejsou žádné úkoly.'}#status:empty{display:none}
+</style></head><body>
+<header>Enkidu</header><main><h1>Inbox</h1><details id="composer"><summary>+ Přidat úkol <kbd>Q</kbd></summary><form id="add"><label>Rychlé zadání<input id="quick" placeholder="Připravit osnovu zítra #Práce" autocomplete="off" required></label><div class="fields"><label>Název<input id="title" required></label><label>Den<input id="day" type="date"></label><label>Projekt<input id="project"></label></div><button>Přidat úkol</button></form></details><p id="status" role="status"></p><ul id="tasks" aria-label="Úkoly"></ul></main>
+<script>
+const composer=document.getElementById('composer');
+const quick=document.getElementById('quick');
+const summary=composer.querySelector('summary');
+composer.addEventListener('toggle',()=>{if(composer.open)quick.focus();});
+document.addEventListener('keydown',e=>{
+  if(e.key.toLowerCase()==='q'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,textarea,select,[contenteditable]')){composer.open=true;}
+  if(e.key==='Escape'&&composer.open&&composer.contains(e.target)){composer.open=false;summary.focus();}
+},true);
+</script><script type="module" src="./src/app.js"></script></body></html>
