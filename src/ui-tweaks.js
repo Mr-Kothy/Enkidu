@@ -1,4 +1,4 @@
-import {getNote,setNote} from './prefs.js';
+import {getNote,setNote,getCalView} from './prefs.js';
 const list=document.getElementById('tasks');
 const main=document.querySelector('main');
 const h1=main?.querySelector('h1');
@@ -34,7 +34,7 @@ function grips(){
  for(const li of list.querySelectorAll('li.task')){
   li.draggable=false;
   if(li.querySelector(':scope>.task-grip'))continue;
-  const g=document.createElement('span');g.className='task-grip';g.textContent='⋮⋮';g.title='Přetáhnout';g.setAttribute('aria-hidden','true');
+  const g=document.createElement('span');g.className='task-grip';g.textContent='\u22ee\u22ee';g.title='P\u0159et\u00e1hnout';g.setAttribute('aria-hidden','true');
   const on=()=>{li.draggable=true;},off=()=>{li.draggable=false;};
   g.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;on();});
   g.addEventListener('pointerup',off);g.addEventListener('pointercancel',off);
@@ -78,10 +78,10 @@ function mountNote(){
 }
 function startEdit(){
  const proj=curProj;editing=true;noteBox.replaceChildren();
- const ta=document.createElement('textarea');ta.value=getNote(proj);ta.placeholder='Popis projektu v Markdownu…';ta.setAttribute('aria-label','Popis projektu');
+ const ta=document.createElement('textarea');ta.value=getNote(proj);ta.placeholder='Popis projektu v Markdownu\u2026';ta.setAttribute('aria-label','Popis projektu');
  const act=document.createElement('div');act.className='pn-actions';
- const no=document.createElement('button');no.type='button';no.textContent='Zrušit';
- const ok=document.createElement('button');ok.type='button';ok.className='pn-save';ok.textContent='Uložit';
+ const no=document.createElement('button');no.type='button';no.textContent='Zru\u0161it';
+ const ok=document.createElement('button');ok.type='button';ok.className='pn-save';ok.textContent='Ulo\u017eit';
  const done=save=>{if(save)setNote(proj,ta.value);editing=false;renderNote();};
  no.onclick=()=>done(false);ok.onclick=()=>done(true);
  ta.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();done(false);}else if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();done(true);}});
@@ -94,8 +94,8 @@ function renderNote(){
  if(!proj){curProj=null;editing=false;return;}
  if(editing&&curProj===proj)return;
  curProj=proj;editing=false;
- const text=getNote(proj),v=document.createElement('div');v.className='pn-view';v.tabIndex=0;v.title='Klikni pro úpravu';
- if(text.trim())md(v,text);else{v.dataset.empty='';v.textContent='Přidat popis projektu (Markdown)…';}
+ const text=getNote(proj),v=document.createElement('div');v.className='pn-view';v.tabIndex=0;v.title='Klikni pro \u00fapravu';
+ if(text.trim())md(v,text);else{v.dataset.empty='';v.textContent='P\u0159idat popis projektu (Markdown)\u2026';}
  v.onclick=startEdit;v.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();startEdit();}};
  noteBox.replaceChildren(v);
 }
@@ -113,7 +113,7 @@ if(h1)new MutationObserver(stripAt).observe(h1,{childList:true,characterData:tru
 /* hide empty description in task detail */
 function watchDetail(){
  const view=document.querySelector('dialog .td-view');if(!view)return false;
- new MutationObserver(()=>{const d=view.querySelector('.td-desc');if(d&&d.querySelector('div')?.textContent==='Zatím bez popisu.')d.hidden=true;}).observe(view,{childList:true});
+ new MutationObserver(()=>{const d=view.querySelector('.td-desc');if(d&&d.querySelector('div')?.textContent==='Zat\u00edm bez popisu.')d.hidden=true;}).observe(view,{childList:true});
  return true;
 }
 if(!watchDetail()){let n=0;const t=setInterval(()=>{if(watchDetail()||++n>40)clearInterval(t);},500);}
@@ -121,7 +121,7 @@ if(!watchDetail()){let n=0;const t=setInterval(()=>{if(watchDetail()||++n>40)cle
 const SKEY='enkidu-side-w',DKEY='enkidu-dy-w';
 function attach(host,varHost,varName,key,min){
  if(host.querySelector(':scope>.split'))return;
- const h=document.createElement('div');h.className='split';h.setAttribute('role','separator');h.setAttribute('aria-orientation','vertical');h.title='Přetažením změníš šířku';
+ const h=document.createElement('div');h.className='split';h.setAttribute('role','separator');h.setAttribute('aria-orientation','vertical');h.title='P\u0159eta\u017een\u00edm zm\u011bn\u00ed\u0161 \u0161\u00ed\u0159ku';
  host.append(h);
  h.addEventListener('pointerdown',e=>{
   e.preventDefault();try{h.setPointerCapture(e.pointerId);}catch{}h.dataset.active='';
@@ -144,3 +144,77 @@ const poll=setInterval(()=>{
  if(bodyDone&&weekDone)clearInterval(poll);
 },400);
 setTimeout(()=>clearInterval(poll),60000);
+
+/* toast: every action message goes to a single notification at the top center */
+const TCSS=`#status,.cal-status{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;padding:0!important;margin:-1px!important;border:0!important}
+.toast{position:fixed;inset:auto;top:.9rem;left:50%;transform:translateX(-50%);margin:0;max-width:min(26rem,calc(100vw - 2rem));padding:.55rem 1.1rem;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--ink);box-shadow:0 8px 24px rgb(0 0 0/.35);font-size:.9rem;text-align:center;z-index:200;animation:toast-in .16s ease-out}
+@keyframes toast-in{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translateX(-50%)}}
+@media(min-width:701px){.enkidu-layout:not([data-collapsed]){grid-template-columns:var(--nav-w,17rem) minmax(0,1fr)}.nav-split{position:fixed;top:0;bottom:0;left:calc(var(--nav-w,17rem) - 4px);width:8px;cursor:col-resize;z-index:6;touch-action:none}.nav-split:hover,.nav-split[data-active]{background:color-mix(in srgb,var(--accent) 35%,transparent)}.enkidu-layout[data-collapsed]>.nav-split{display:none}}
+@media(max-width:700px){.nav-split{display:none}}`;
+const tstyle=document.createElement('style');tstyle.textContent=TCSS;document.head.append(tstyle);
+const toast=document.createElement('div');toast.className='toast';toast.setAttribute('role','status');toast.setAttribute('aria-live','polite');toast.setAttribute('popover','manual');toast.hidden=true;document.body.append(toast);
+let toastTimer=0;
+function showToast(text){
+ const a=document.querySelector('.enkidu-layout aside');
+ toast.style.top=(innerWidth<=700&&a?Math.round(a.getBoundingClientRect().bottom+8):14)+'px';
+ toast.textContent=text;toast.hidden=false;
+ try{if(!toast.matches(':popover-open'))toast.showPopover();}catch{}
+ clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>{try{toast.hidePopover();}catch{}toast.hidden=true;},3200);
+}
+const wired=new WeakSet();
+function wire(){
+ for(const el of document.querySelectorAll('#status,.cal-status')){
+  if(wired.has(el))continue;wired.add(el);
+  new MutationObserver(()=>{const t=el.textContent.trim();if(t)showToast(t);}).observe(el,{childList:true,characterData:true,subtree:true});
+ }
+}
+wire();
+let wn=0;const wt=setInterval(()=>{wire();if(++wn>40)clearInterval(wt);},500);
+/* mobile date exactly centered */
+function centerDate(){
+ const d=document.querySelector('.mob-date'),a=d?.closest('aside');if(!d||!a)return;
+ if(innerWidth>700){d.style.left='';return;}
+ if(getComputedStyle(a).position==='static')a.style.position='relative';
+ d.style.left=Math.round(innerWidth/2-a.getBoundingClientRect().left)+'px';
+}
+addEventListener('resize',centerDate);centerDate();
+let cn=0;const ct=setInterval(()=>{centerDate();if(++cn>20)clearInterval(ct);},500);
+/* resizable navigation sidebar */
+const layout=document.querySelector('.enkidu-layout');
+if(layout){
+ try{const v=localStorage.getItem('enkidu-nav-w');if(v&&/^\d+px$/.test(v))layout.style.setProperty('--nav-w',v);}catch{}
+ const h=document.createElement('div');h.className='nav-split';h.setAttribute('role','separator');h.setAttribute('aria-orientation','vertical');h.title='P\u0159eta\u017een\u00edm zm\u011bn\u00ed\u0161 \u0161\u00ed\u0159ku panelu';
+ layout.append(h);
+ h.addEventListener('pointerdown',e=>{
+  e.preventDefault();try{h.setPointerCapture(e.pointerId);}catch{}h.dataset.active='';
+  const move=ev=>{const w=Math.max(180,Math.min(ev.clientX,Math.min(560,innerWidth*0.5)));layout.style.setProperty('--nav-w',Math.round(w)+'px');};
+  const up=()=>{h.removeEventListener('pointermove',move);h.removeEventListener('pointerup',up);h.removeEventListener('pointercancel',up);h.removeAttribute('data-active');try{localStorage.setItem('enkidu-nav-w',layout.style.getPropertyValue('--nav-w'));}catch{}};
+  h.addEventListener('pointermove',move);h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up);
+ });
+}
+
+/* month view: number of weeks visible at once */
+function applyRows(){
+ const monthEl=document.querySelector('main.cal-full .cal-month'),grid=monthEl?.querySelector('.cal-grid'),dow=monthEl?.querySelector('.cal-dow');
+ if(!grid||!dow||monthEl.closest('main')?.hidden)return;
+ if(innerWidth<=700){grid.style.removeProperty('--row-h');return;}
+ const h=monthEl.clientHeight-dow.offsetHeight;if(h<=0)return;
+ const want=Math.max(64,Math.floor(h/getCalView().weeks))+'px';
+ if(grid.style.getPropertyValue('--row-h')===want)return;
+ const old=grid.firstElementChild?.offsetHeight||120,r=monthEl.scrollTop/old;
+ grid.style.setProperty('--row-h',want);
+ monthEl.scrollTop=r*(grid.firstElementChild?.offsetHeight||parseFloat(want));
+}
+let rowsDone=false;
+const rowsPoll=setInterval(()=>{
+ const monthEl=document.querySelector('main.cal-full .cal-month'),grid=monthEl?.querySelector('.cal-grid');
+ if(monthEl&&grid&&!rowsDone){
+  rowsDone=true;
+  new ResizeObserver(applyRows).observe(monthEl);
+  new MutationObserver(applyRows).observe(grid,{childList:true});
+  applyRows();clearInterval(rowsPoll);
+ }
+},300);
+setTimeout(()=>clearInterval(rowsPoll),60000);
+document.addEventListener('enkidu:calview',applyRows);
