@@ -4,26 +4,77 @@ const CSS=`.fab{display:grid!important;touch-action:none;cursor:grab;user-select
 .enkidu-layout main:not(.cal-full){padding-bottom:6rem}`;
 const style=document.createElement('style');style.textContent=CSS;document.head.append(style);
 const fab=document.querySelector('.fab');
+const api=()=>window.enkidu;
+const dayKey=()=>{const d=new Date();return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-');};
+function targetAt(x,y){
+ for(const n of document.elementsFromPoint(x,y)){
+  if(n===fab||fab.contains(n))continue;
+  let el=n.closest?.('.cal-cell');if(el)return {el,kind:'day',day:el.dataset.day,attr:'data-over'};
+  el=n.closest?.('[data-ctx=label]');if(el)return {el,kind:'label',name:el.dataset.name,attr:'data-drop-over'};
+  el=n.closest?.('[data-ctx=project]');if(el)return {el,kind:'project',name:el.dataset.name,attr:'data-drop-over'};
+  el=n.closest?.('nav [data-drop=inbox]');if(el)return {el,kind:'inbox',attr:'data-drop-over'};
+  el=n.closest?.('nav [data-drop=today]');if(el)return {el,kind:'today',attr:'data-drop-over'};
+  el=n.closest?.('[data-drop=section]');if(el)return {el,kind:'section',project:el.dataset.project||'',section:el.dataset.section||'',attr:'data-drop-over'};
+ }
+ return null;
+}
+async function createTask(title,extra){
+ const a=api(),all=a.tasks(),pos=Math.max(0,...all.map(t=>t.position??0))+1024;
+ await a.save({title,day:'',project:'',section:'',recurrence:'',position:pos,bodyMarkdown:'',done:false,tags:[],priority:4,parentId:null,...extra});
+ await a.reload();
+}
+let quick=null;
+const closeQuick=()=>{quick?.remove();quick=null;};
+function describe(t){
+ if(t.kind==='label')return 'se štítkem @'+t.name;
+ if(t.kind==='project')return 'v projektu '+t.name;
+ if(t.kind==='inbox')return 'do Inboxu';
+ if(t.kind==='today')return 'na dnes';
+ return t.section?'v oddílu '+t.section:(t.project?'v projektu '+t.project:'do Inboxu');
+}
+function extraOf(t){
+ if(t.kind==='label')return {tags:[t.name]};
+ if(t.kind==='project')return {project:t.name};
+ if(t.kind==='today')return {day:dayKey()};
+ if(t.kind==='section')return {project:t.project,section:t.section};
+ return {};
+}
+function quickAdd(t,x,y){
+ closeQuick();
+ const f=document.createElement('form');f.className='cal-quick';
+ const h=document.createElement('h4');h.textContent='Nový úkol '+describe(t);
+ const row=document.createElement('div');row.className='row';
+ const inp=document.createElement('input');inp.type='text';inp.maxLength=300;inp.placeholder='Název úkolu';inp.setAttribute('aria-label','Název úkolu');
+ const ok=document.createElement('button');ok.type='submit';ok.textContent='Přidat';row.append(inp,ok);f.append(h,row);
+ document.body.append(f);quick=f;
+ const w=f.offsetWidth,hh=f.offsetHeight;f.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+'px';f.style.top=Math.max(8,Math.min(y,innerHeight-hh-8))+'px';
+ inp.focus();
+ f.onsubmit=async e=>{e.preventDefault();const title=inp.value.trim();if(!title)return;ok.disabled=true;try{await createTask(title,extraOf(t));api()?.say('Úkol přidán '+describe(t)+'.');}catch{api()?.say('Úkol se nepodařilo uložit.');}closeQuick();};
+ f.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closeQuick();}});
+}
+document.addEventListener('pointerdown',e=>{if(quick&&!quick.contains(e.target)&&!e.target.closest?.('.fab'))closeQuick();},true);
 if(fab){
- fab.title='Přidat úkol (přetažením na den v kalendáři přidáš úkol k tomu dni)';
+ fab.title='Přidat úkol (přetažením na den, projekt nebo štítek ho rovnou vytvoří tam)';
  let st=null,suppress=false,over=null;
- const cellAt=(x,y)=>{for(const n of document.elementsFromPoint(x,y)){const c=n.closest?.('.cal-cell');if(c)return c;}return null;};
- const clear=()=>{over?.removeAttribute('data-over');over=null;};
+ const clear=()=>{if(over){over.el.removeAttribute(over.attr);over=null;}};
  fab.addEventListener('pointerdown',e=>{if(e.button!==0)return;st={x:e.clientX,y:e.clientY,moved:false,id:e.pointerId};try{fab.setPointerCapture(e.pointerId);}catch{}});
  fab.addEventListener('pointermove',e=>{
   if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;
-  if(!st.moved){if(Math.hypot(dx,dy)<8)return;st.moved=true;fab.classList.add('dragging');}
+  if(!st.moved){if(Math.hypot(dx,dy)<8)return;st.moved=true;fab.classList.add('dragging');closeQuick();}
   fab.style.transform='translate('+dx+'px,'+dy+'px) scale(1.12)';
-  const c=cellAt(e.clientX,e.clientY);if(c!==over){clear();over=c;over?.setAttribute('data-over','');}
+  const t=targetAt(e.clientX,e.clientY);
+  if((t?.el||null)!==(over?.el||null)){clear();if(t){over=t;t.el.setAttribute(t.attr,'');}}
  });
  const end=e=>{
   if(!st)return;const s=st;st=null;
   try{fab.releasePointerCapture(s.id);}catch{}
   if(!s.moved)return;
   suppress=true;setTimeout(()=>{suppress=false;},0);
-  const c=cellAt(e.clientX,e.clientY);clear();
+  const t=targetAt(e.clientX,e.clientY);clear();
   fab.classList.remove('dragging');fab.style.transform='';
-  if(c&&e.type==='pointerup')document.dispatchEvent(new CustomEvent('enkidu:fab-drop',{detail:{day:c.dataset.day,x:e.clientX,y:e.clientY}}));
+  if(!t||e.type!=='pointerup')return;
+  if(t.kind==='day')document.dispatchEvent(new CustomEvent('enkidu:fab-drop',{detail:{day:t.day,x:e.clientX,y:e.clientY}}));
+  else quickAdd(t,e.clientX,e.clientY);
  };
  fab.addEventListener('pointerup',end);fab.addEventListener('pointercancel',end);
  fab.addEventListener('click',e=>{if(suppress){e.stopImmediatePropagation();e.preventDefault();}},true);

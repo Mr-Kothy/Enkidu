@@ -42,7 +42,10 @@ export function planMove(drag, target, {tasks, projectRows, sections = [], filte
         project = other.project || ''; section = other.section || ''; break;
       }
       case 'today': return task.day === today ? null : {type: 'self', task, patch: {day: today}};
-      case 'label': return (task.tags || []).some(x => norm(x) === norm(target.name)) ? null : {type: 'self', task, patch: {tags: [...(task.tags || []), target.name]}};
+      case 'label': {
+        const has = (task.tags || []).some(x => norm(x) === norm(target.name));
+        return {type: 'self', task, patch: {tags: has ? (task.tags || []).filter(x => norm(x) !== norm(target.name)) : [...(task.tags || []), target.name]}};
+      }
       default: return null;
     }
     if ((task.project || '') === project && (task.section || '') === section) return null;
