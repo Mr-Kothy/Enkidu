@@ -62,7 +62,7 @@ openFilter=filterDialog({
   render();status.textContent='Filtr smazán.';
  }
 });
-const moveState=()=>({tasks,projectRows:fullRows(),sections:sectionList,today:dayKey()});
+const moveState=()=>({tasks,projectRows:fullRows(),sections:sectionList,filters:filterList,today:dayKey()});
 async function applyMove(plan){
  if(plan.type==='project'){
   await moveProject(db,plan.name,plan.parent);
@@ -80,6 +80,11 @@ async function applyMove(plan){
   for(const u of plan.updates)await addSection(db,{project:u.project,name:u.name,position:u.position});
   for(const u of plan.updates){const s=sectionList.find(x=>x.project===u.project&&x.name===u.name);if(s)s.position=u.position;}
   byPosition(sectionList);status.textContent='Pořadí sekcí změněno.';render();return;
+ }
+ if(plan.type==='filterOrder'){
+  for(const u of plan.updates)await saveFilter(db,u);
+  for(const u of plan.updates){const f=filterList.find(x=>x.id===u.id);if(f)f.position=u.position;}
+  filterList.sort((x,y)=>(x.position??0)-(y.position??0));status.textContent='Pořadí filtrů změněno.';render();return;
  }
  if(plan.type==='self'){await update({...plan.task,...plan.patch});status.textContent='Úkol upraven.';return;}
  const ids=subtreeIds(tasks,plan.task.id), changed=[];

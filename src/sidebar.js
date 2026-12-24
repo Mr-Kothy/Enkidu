@@ -116,7 +116,7 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {},
         else if (kind === 'label') { button.dataset.drop = 'label'; button.dataset.name = label; }
         button.onclick = () => { view = {kind,label}; if (mobile.matches) { menu.open = false; summary.focus(); } onChange(); };
         if (kind === 'filter') {
-          const frow = document.createElement('div'); frow.className = 'proj-row';
+          const frow = document.createElement('div'); frow.className = 'proj-row'; if (node?.id) { frow.draggable = true; frow.dataset.drag = 'filter'; frow.dataset.id = node.id; frow.dataset.drop = 'filter'; }
           const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'fold-toggle'; edit.textContent = '\u270e';
           edit.setAttribute('aria-label', 'Upravit filtr ' + label); edit.onclick = () => { if (mobile.matches) { menu.open = false; summary.focus(); } filterActions.edit?.(label); };
           frow.append(button, edit); nav.append(frow); return;
@@ -151,7 +151,7 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {},
       fplus.type = 'button'; fplus.textContent = '+'; fplus.setAttribute('aria-label', 'Přidat filtr');
       fplus.onclick = () => { if (mobile.matches) { menu.open = false; summary.focus(); } filterActions.add?.(); };
       fhead.append(ftitle, fplus); nav.append(fhead);
-      filters.forEach(f => add('filter', f.name, '▽', 0));
+      filters.forEach(f => add('filter', f.name, '▽', 0, {id: f.id}));
       if (focused && menu.open) nav.querySelector('[aria-current]')?.focus();
     }
   };

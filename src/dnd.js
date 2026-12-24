@@ -26,7 +26,7 @@ function planPlace(task, other, after, tasks) {
   if (same && tasks.filter(inBox).map(t => key(t.id)).join() === order.map(t => key(t.id)).join()) return null;
   return {type: 'place', task, project, section, parentId, positions: renumber(order, t => key(t.id), t => t.position), pos: after ? 'after' : 'before'};
 }
-export function planMove(drag, target, {tasks, projectRows, sections = [], today}) {
+export function planMove(drag, target, {tasks, projectRows, sections = [], filters = [], today}) {
   const f = fracOf(target);
   if (drag.kind === 'task') {
     const task = tasks.find(t => key(t.id) === key(drag.id)); if (!task) return null;
@@ -67,6 +67,18 @@ export function planMove(drag, target, {tasks, projectRows, sections = [], today
     const pos = renumber(order, r => r.name, r => r.position);
     const updates = order.filter(r => pos.has(r.name) || r.name === name).map(r => ({name: r.name, parent: r.name === name ? parent : (r.parent || null), position: pos.get(r.name) ?? (r.position ?? 0)}));
     return {type: 'projectOrder', name, parent, updates, pos: f > 0.75 ? 'after' : 'before'};
+  }
+  if (drag.kind === 'filter') {
+    if (target.drop !== 'filter' || key(target.id) === key(drag.id)) return null;
+    const me = filters.find(x => key(x.id) === key(drag.id)); if (!me) return null;
+    const byPos = (a, b) => (a.position ?? 0) - (b.position ?? 0);
+    const sibs = filters.filter(x => key(x.id) !== key(drag.id)).sort(byPos);
+    let idx = sibs.findIndex(x => key(x.id) === key(target.id)); if (idx < 0) return null;
+    idx += f >= 0.5 ? 1 : 0;
+    const order = [...sibs.slice(0, idx), me, ...sibs.slice(idx)];
+    if (filters.slice().sort(byPos).map(x => key(x.id)).join() === order.map(x => key(x.id)).join()) return null;
+    const pos = renumber(order, x => key(x.id), x => x.position);
+    return {type: 'filterOrder', updates: order.filter(x => pos.has(key(x.id))).map(x => ({...x, position: pos.get(key(x.id))})), pos: f >= 0.5 ? 'after' : 'before'};
   }
   if (drag.kind === 'section') {
     let project, name; try { [project, name] = JSON.parse(drag.id); } catch { return null; }

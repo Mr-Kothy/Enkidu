@@ -167,6 +167,10 @@ export function taskOverlay({context, save}) {
     if (t.priority) state.priority = t.priority;
     t.tags.forEach(addTag); renderChips();
   });
+  let downOutside = false;
+  const outside = e => { const r = dialog.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+  dialog.addEventListener('pointerdown', e => { downOutside = e.target === dialog && outside(e); });
+  dialog.addEventListener('click', e => { if (e.target === dialog && downOutside && outside(e) && !busy) dialog.close(); downOutside = false; });
   dialog.addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target) && !e.target.closest('.ov-chip')) closeMenu(); });
   dialog.addEventListener('keydown', e => {
     if (!menu || !['ArrowDown', 'ArrowUp'].includes(e.key) || !menu.contains(e.target)) return;
