@@ -1,9 +1,25 @@
-const FAV='enkidu-favorites', COL='enkidu-colors';
+const FAV='enkidu-favorites', COL='enkidu-colors', NAMES={[FAV]:'favorites',[COL]:'colors'};
+let cloud=null, timer=0;
 const read=k=>{try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}};
-const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
+const raw=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
+const pushAll=()=>{if(!cloud)return;clearTimeout(timer);timer=setTimeout(()=>{for(const k of [FAV,COL])cloud.save(NAMES[k],read(k)).catch(()=>{});},600);};
+const write=(k,v)=>{raw(k,v);pushAll();};
 const key=(kind,name)=>kind+':'+String(name).replace(/^@/,'').trim().toLocaleLowerCase('cs');
 export const COLORS=['#d1453b','#eb8909','#d4a800','#4f9d3a','#1f9d8f','#2f81c7','#5b6ee1','#9b5de5','#d6459b','#8a8f98'];
 export const getColor=(kind,name)=>read(COL)[key(kind,name)]||'';
 export function setColor(kind,name,hex){const all=read(COL);if(hex)all[key(kind,name)]=hex;else delete all[key(kind,name)];write(COL,all);}
 export const isFav=(kind,name)=>!!read(FAV)[key(kind,name)];
 export function toggleFav(kind,name){const all=read(FAV),k=key(kind,name);if(all[k])delete all[k];else all[k]=1;write(FAV,all);return !!all[k];}
+export async function bindCloud(api){
+ try{
+  const remote=await api.load();
+  cloud=api;
+  let upload=false;
+  for(const k of [FAV,COL]){
+   const value=remote[NAMES[k]];
+   if(value&&typeof value==='object'&&!Array.isArray(value))raw(k,value);
+   else if(Object.keys(read(k)).length)upload=true;
+  }
+  if(upload)pushAll();
+ }catch{cloud=null;}
+}

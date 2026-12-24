@@ -1,16 +1,18 @@
 import './app.js';
 import {dayKey} from './sidebar.js';
+import {iconNode} from './icons.js';
 import {openTasks,tasksOperation} from './storage.js';
 const main=document.querySelector('main'), nav=document.querySelector('.enkidu-layout nav'), menu=nav.closest('details');
 const pane=document.createElement('main');pane.hidden=true;
 pane.innerHTML='<h1>Kalendář</h1><div class="calendar-head"><h2 aria-live="polite"></h2><button type="button" data-shift="-1" aria-label="Předchozí měsíc">‹</button><button type="button" data-today>Dnes</button><button type="button" data-shift="1" aria-label="Další měsíc">›</button></div><div class="calendar-scroll"></div><p role="status"></p>';
 main.after(pane);
-const tab=document.createElement('button');tab.type='button';tab.textContent='▦  Kalendář';
+const tab=document.createElement('button');tab.type='button';
+const tabIcon=document.createElement('span');tabIcon.className='ico';tabIcon.setAttribute('aria-hidden','true');tabIcon.append(iconNode('calendar'));
+const tabName=document.createElement('span');tabName.className='name';tabName.textContent='Kalendář';
+tab.append(tabIcon,tabName);
 let month=new Date(), visible=false, revision=0;
 const label=pane.querySelector('h2'), scroll=pane.querySelector('.calendar-scroll'), status=pane.querySelector('[role=status]');
-const icons={Inbox:'▤',Dnes:'◉',Nadcházející:'↗',Hotové:'✓'};
 function decorate(){
-  for(const button of nav.children){const icon=icons[button.textContent];if(button.tagName==='BUTTON'&&icon&&!button.querySelector('span')){const mark=document.createElement('span');mark.setAttribute('aria-hidden','true');mark.textContent=icon+'  ';button.prepend(mark);}}
   if(!tab.isConnected)nav.append(tab);
   if(visible){nav.querySelectorAll('[aria-current]').forEach(button=>{if(button!==tab)button.removeAttribute('aria-current');});tab.setAttribute('aria-current','page');}
 }

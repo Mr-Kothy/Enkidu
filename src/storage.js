@@ -1,3 +1,4 @@
+import {bindCloud} from './prefs.js';
 const url='https://tikcnxxdngoydiqaphyq.supabase.co';
 const key='sb_publishable_5MN1irviwe6ABTtPX_4XdQ_Sl-A164_';
 let client, user;
@@ -33,6 +34,10 @@ async function start(){
   button('Přihlásit',async()=>{const email=window.prompt('E-mail pro přihlášení do Enkidu:')?.trim();if(!email)return;const redirect=new URL(location.pathname,location.origin).href;checked(await client.auth.signInWithOtp({email,options:{emailRedirectTo:redirect}}));note.textContent='Otevři odkaz z e-mailu ve stejném prohlížeči. ';});
   return;
  }
+ await bindCloud({
+  async load(){const rows=checked(await client.from('enkidu_prefs').select('name,value').eq('user_id',user.id));return Object.fromEntries(rows.map(r=>[r.name,r.value]));},
+  async save(name,value){checked(await client.from('enkidu_prefs').upsert({user_id:user.id,name,value,updated_at:new Date().toISOString()},{onConflict:'user_id,name'}));}
+ });
  note.textContent='Cloudový režim. ';
  button('Obnovit',()=>location.reload());
  button('Importovat lokální úkoly',async()=>{

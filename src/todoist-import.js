@@ -62,7 +62,7 @@ if (settings && closeRow) {
     const statList = el('ul'); stats.forEach(s => statList.append(el('li', s)));
     const sample = el('ul'); sample.setAttribute('aria-label', 'Náhled úkolů');
     for (const x of t.slice(0, 15)) {
-      const bits = [x.section ? `[${x.section}]` : '', x.title, x.day ? '📅 ' + x.day : '', x.recurrence ? '🔁 ' + x.recurrence : '', x.priority < 4 ? 'P' + x.priority : '', ...x.tags.map(g => '🏷 ' + g)].filter(Boolean);
+      const bits = [x.section ? `[${x.section}]` : '', x.title, x.day ? 'termín ' + x.day : '', x.recurrence ? 'opakování ' + x.recurrence : '', x.priority < 4 ? 'P' + x.priority : '', ...x.tags.map(g => '@' + g)].filter(Boolean);
       sample.append(el('li', bits.join(' · '), {style: `margin-inline-start:${(x.indent - 1) * 1.2}rem`}));
     }
     if (t.length > 15) sample.append(el('li', `… a dalších ${t.length - 15}`));
