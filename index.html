@@ -8,4 +8,4 @@ composer.addEventListener('toggle',()=>{if(composer.open)document.getElementById
 document.addEventListener('keydown',e=>{if(document.body.dataset.calendar==='open')return;
 if(e.key.toLowerCase()==='q'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,textarea,select,[contenteditable]'))composer.open=true;
 if(e.key==='Escape'&&composer.open&&composer.contains(e.target)){composer.open=false;composer.querySelector('summary').focus();}},true);
-</script><script type="module" src="./src/calendar.js"></script></body></html>
+</script><script type="module" src="./src/calendar.js"></script><script type="module" src="./src/backup.js"></script></body></html>
