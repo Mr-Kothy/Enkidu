@@ -1,11 +1,20 @@
 <!doctype html>
-<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Enkidu</title><link rel="stylesheet" href="./src/theme.css"></head><body>
-<header><span class="brand-mark" aria-hidden="true">E</span> Enkidu</header>
+<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Enkidu</title><link rel="stylesheet" href="./src/theme.css">
+<script>try{const theme=localStorage.getItem('enkidu-theme');if(theme==='dark'||theme==='light')document.documentElement.style.colorScheme=theme;}catch{}</script>
+</head><body>
+<header><span class="brand-mark" aria-hidden="true">E</span> Enkidu <label style="display:inline-flex;align-items:center;gap:.35rem;margin-inline-start:.5rem">Vzhled <select id="theme-select" style="font:inherit;color:CanvasText;background:Canvas;border:1px solid var(--line);border-radius:.35rem;padding:.3rem"><option value="system">Podle systému</option><option value="light">Světlý</option><option value="dark">Tmavý</option></select></label></header>
 <main><h1>Inbox</h1><details id="composer"><summary>+ Přidat úkol <kbd>Q</kbd></summary><form id="add"><label>Rychlé zadání<input id="quick" placeholder="Připravit osnovu zítra #Práce" autocomplete="off" required></label><div class="fields"><label>Název<input id="title" required></label><label>Den<input id="day" type="date"></label><label>Projekt<input id="project"></label></div><button>Přidat úkol</button></form></details><p id="status" role="status"></p><ul id="tasks" aria-label="Úkoly"></ul></main>
 <script>
+const themeSelect=document.getElementById('theme-select');
+const rootStyle=document.documentElement.style;
+const syncTheme=()=>{themeSelect.value=rootStyle.colorScheme||'system';};
+const applyTheme=theme=>{rootStyle.colorScheme=theme==='dark'||theme==='light'?theme:'';syncTheme();};
+syncTheme();
+themeSelect.addEventListener('change',()=>{applyTheme(themeSelect.value);try{localStorage.setItem('enkidu-theme',themeSelect.value);}catch{}});
+window.addEventListener('storage',e=>{if(e.key==='enkidu-theme'||e.key===null)applyTheme(e.newValue);});
 const composer=document.getElementById('composer');
 composer.addEventListener('toggle',()=>{if(composer.open)document.getElementById('quick').focus();});
-document.addEventListener('keydown',e=>{if(document.body.dataset.calendar==='open')return;
+document.addEventListener('keydown',e=>{if(document.body.dataset.calendar==='open'||document.querySelector('dialog[open]'))return;
 if(e.key.toLowerCase()==='q'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,textarea,select,[contenteditable]'))composer.open=true;
 if(e.key==='Escape'&&composer.open&&composer.contains(e.target)){composer.open=false;composer.querySelector('summary').focus();}},true);
 </script><script type="module" src="./src/calendar.js"></script><script type="module" src="./src/backup.js"></script></body></html>
