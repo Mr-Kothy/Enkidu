@@ -30,7 +30,7 @@ document.addEventListener('keydown',e=>{
 let db;
 const save=task=>tasksOperation(db,'readwrite',s=>s.put(task));
 overlay=taskOverlay({
- context:()=>{const view=side.current();return {projects:allProjects(),sections:sectionList,tasks,defaults:{day:view.kind==='today'?dayKey():'',project:view.kind==='project'?view.label:'',tags:view.kind==='label'?[view.label]:[]}};},
+ context:()=>{const view=side.current();return {projects:allProjects(),projectRows:fullRows(),sections:sectionList,tasks,defaults:{day:view.kind==='today'?dayKey():'',project:view.kind==='project'?view.label:'',tags:view.kind==='label'?[view.label]:[]}};},
  save:async task=>{const id=await save(task);tasks.unshift({...task,id});byPosition(tasks);render();status.textContent='Úkol uložen.';}
 });
 get('open-add').onclick=()=>overlay.open();

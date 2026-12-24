@@ -1,5 +1,6 @@
 import {parseQuickAdd} from './quick-add.js';
-import {dayKey} from './sidebar.js';
+import {dayKey, projectTree} from './sidebar.js';
+import {validateRecurrence} from './recurrence.js';
 
 const PRIORITIES = [
   {value: 1, label: 'Priorita 1', color: '#d1453b'}, {value: 2, label: 'Priorita 2', color: '#eb8909'},
@@ -90,7 +91,7 @@ export function taskOverlay({context, save}) {
     chip('parent', state.parent ? '↳ ' + state.parent.title : '＋', b => openMenu(b.currentTarget, fillParent), {label: 'Nadřazený úkol (podúkol)', title: 'Nadřazený úkol'});
     chip('project', '# ' + (state.project || 'Inbox') + (state.section ? ' / ' + state.section : ''), b => openMenu(b.currentTarget, fillProject), {disabled: !!state.parent, label: 'Projekt a sekce'});
     const dateInfo = state.day ? (state.day < today ? 'overdue' : state.day === today ? 'today' : '') : '';
-    chip('date', '📅 ' + (state.day ? dayLabel(state.day, today) : 'Datum'), b => openMenu(b.currentTarget, fillDate), dateInfo ? {state: dateInfo, label: 'Datum'} : {label: 'Datum'});
+    chip('date', '📅 ' + (state.day ? dayLabel(state.day, today) : 'Datum') + (state.recurrence ? ' 🔁' : ''), b => openMenu(b.currentTarget, fillDate), dateInfo ? {state: dateInfo, label: 'Datum'} : {label: 'Datum'});
     if (state.day) { const x = document.createElement('button'); x.type = 'button'; x.className = 'ov-x'; x.textContent = '✕'; x.setAttribute('aria-label', 'Zrušit datum'); x.onclick = () => choose(() => { state.day = ''; }, 'date'); chips.append(x); }
     chip('tags', tagText(), b => openMenu(b.currentTarget, fillTags), {label: 'Štítky'});
     const pr = PRIORITIES.find(p => p.value === state.priority);
@@ -99,9 +100,12 @@ export function taskOverlay({context, save}) {
   }
   function fillProject(m) {
     item(m, 'Inbox', () => choose(() => { state.project = ''; state.section = ''; }, 'project'), '', !state.project ? '✓' : '');
-    for (const name of projectNames()) {
-      item(m, '# ' + name, () => choose(() => { state.project = name; state.section = ''; }, 'project'), '', state.project === name && !state.section ? '✓' : '');
-      for (const section of sectionsOf(name)) item(m, '§ ' + section, () => choose(() => { state.project = name; state.section = section; }, 'project'), 'sub', state.project === name && state.section === section ? '✓' : '');
+    const rows = [...(ctx.projectRows || [])], known = new Set(rows.map(r => r.name));
+    for (const name of projectNames()) if (!known.has(name)) rows.push({name, parent: null, position: 0});
+    for (const node of projectTree(rows)) {
+      const name = node.name;
+      item(m, '# ' + name, () => choose(() => { state.project = name; state.section = ''; }, 'project'), '', state.project === name && !state.section ? '✓' : '').style.paddingInlineStart = (0.5 + node.depth) + 'rem';
+      for (const section of sectionsOf(name)) item(m, '§ ' + section, () => choose(() => { state.project = name; state.section = section; }, 'project'), 'sub', state.project === name && state.section === section ? '✓' : '').style.paddingInlineStart = (1.6 + node.depth) + 'rem';
     }
   }
   function fillDate(m) {
@@ -111,6 +115,13 @@ export function taskOverlay({context, save}) {
     custom.onchange = () => { if (custom.value) choose(() => { state.day = custom.value; }, 'date'); };
     m.append(custom);
     item(m, 'Bez data', () => choose(() => { state.day = ''; }, 'date'));
+    const rec = document.createElement('input'); rec.placeholder = 'Opakování, např. every week + Enter'; rec.setAttribute('aria-label', 'Opakování'); rec.value = state.recurrence || '';
+    const msg = document.createElement('p'); msg.className = 'hint'; msg.setAttribute('role', 'status');
+    const apply = value => { const text = value.trim(), problem = validateRecurrence(text); if (problem) { msg.textContent = problem; return; } choose(() => { state.recurrence = text; if (text && !state.day) state.day = dayKey(); }, 'date'); };
+    rec.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); apply(rec.value); } };
+    m.append(rec, msg);
+    for (const [label, value] of [['Každý den', 'every day'], ['Každý týdn', 'every week'], ['Každý měsíc', 'every month'], ['Každý pracovní den', 'every workday']]) item(m, '🔁 ' + label, () => apply(value), 'sub', state.recurrence === value ? '✓' : '');
+    if (state.recurrence) item(m, 'Bez opakování', () => choose(() => { state.recurrence = ''; }, 'date'));
   }
   function fillTags(m, anchor) {
     const rebuild = () => {
@@ -169,8 +180,8 @@ export function taskOverlay({context, save}) {
     const t = parseText();
     if (!t.title) { error.textContent = 'Zadej název úkolu.'; input.focus(); return; }
     const parent = state.parent;
-    const task = {title: t.title, day: state.day || '', project: parent ? parent.project || '' : state.project, section: parent ? parent.section || '' : state.section,
-      tags: [...state.tags], priority: state.priority, parentId: parent ? parent.id : null, done: false, bodyMarkdown: ''};
+    const task = {title: t.title, day: state.day || (state.recurrence ? dayKey() : ''), project: parent ? parent.project || '' : state.project, section: parent ? parent.section || '' : state.section,
+      tags: [...state.tags], priority: state.priority, recurrence: state.recurrence || '', parentId: parent ? parent.id : null, done: false, bodyMarkdown: ''};
     busy = submit.disabled = true; error.textContent = '';
     try { await save(task); dialog.close(); } catch { error.textContent = 'Úkol se nepodařilo uložit. Zkus to znovu.'; } finally { busy = submit.disabled = false; }
   });
@@ -178,7 +189,7 @@ export function taskOverlay({context, save}) {
     open() {
       if (dialog.open) return;
       ctx = context(); const d = ctx.defaults || {};
-      state = {day: d.day || '', project: d.project || '', section: '', tags: [...(d.tags || [])], priority: 4, parent: null};
+      state = {day: d.day || '', project: d.project || '', section: '', tags: [...(d.tags || [])], priority: 4, parent: null, recurrence: ''};
       input.value = ''; error.textContent = ''; renderChips(); dialog.showModal(); input.focus();
     }
   };
