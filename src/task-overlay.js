@@ -120,7 +120,7 @@ export function taskOverlay({context, save}) {
     const apply = value => { const text = value.trim(), problem = validateRecurrence(text); if (problem) { msg.textContent = problem; return; } choose(() => { state.recurrence = text; if (text && !state.day) state.day = dayKey(); }, 'date'); };
     rec.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); apply(rec.value); } };
     m.append(rec, msg);
-    for (const [label, value] of [['Každý den', 'every day'], ['Každý týdn', 'every week'], ['Každý měsíc', 'every month'], ['Každý pracovní den', 'every workday']]) item(m, '🔁 ' + label, () => apply(value), 'sub', state.recurrence === value ? '✓' : '');
+    for (const [label, value] of [['Každý den', 'every day'], ['Každý týden', 'every week'], ['Každý měsíc', 'every month'], ['Každý pracovní den', 'every workday']]) item(m, '🔁 ' + label, () => apply(value), 'sub', state.recurrence === value ? '✓' : '');
     if (state.recurrence) item(m, 'Bez opakování', () => choose(() => { state.recurrence = ''; }, 'date'));
   }
   function fillTags(m, anchor) {

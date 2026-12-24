@@ -30,7 +30,7 @@ export function projectTree(rows, folded = new Set()) {
 }
 const FOLD_KEY = 'enkidu-project-folded';
 function loadFolded() { try { const raw = JSON.parse(localStorage.getItem(FOLD_KEY)); return new Set(Array.isArray(raw) ? raw.filter(x => typeof x === 'string') : []); } catch { return new Set(); } }
-export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {}) {
+export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {}, filterActions = {}) {
   const main = document.querySelector('main'), heading = main.querySelector('h1');
   const layout = document.createElement('div'), aside = document.createElement('aside');
   layout.className = 'enkidu-layout';
@@ -73,7 +73,8 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {})
   let view = {kind:'inbox',label:'Inbox'};
   return {
     current: () => view,
-    refresh(tasks, saved = []) {
+    select(kind, label) { view = {kind, label}; },
+    refresh(tasks, saved = [], filters = []) {
       const focused = nav.contains(document.activeElement);
       const today = dayKey(), open = tasks.filter(t => !t.done), icons = loadIcons();
       const rowMap = new Map();
@@ -89,6 +90,7 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {})
       }
       const labels = [...labelMap.values()].sort((a,b)=>a.name.localeCompare(b.name,'cs'));
       if (view.kind==='label' && !labelMap.has(view.label.toLocaleLowerCase('cs'))) view = {kind:'inbox',label:'Inbox'};
+      if (view.kind==='filter' && !filters.some(f => f.name === view.label)) view = {kind:'inbox',label:'Inbox'};
       heading.replaceChildren();
       if (view.kind === 'project') {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'title-icon';
@@ -113,6 +115,12 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {})
         else if (kind === 'today') button.dataset.drop = 'today';
         else if (kind === 'label') { button.dataset.drop = 'label'; button.dataset.name = label; }
         button.onclick = () => { view = {kind,label}; if (mobile.matches) { menu.open = false; summary.focus(); } onChange(); };
+        if (kind === 'filter') {
+          const frow = document.createElement('div'); frow.className = 'proj-row';
+          const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'fold-toggle'; edit.textContent = '\u270e';
+          edit.setAttribute('aria-label', 'Upravit filtr ' + label); edit.onclick = () => { if (mobile.matches) { menu.open = false; summary.focus(); } filterActions.edit?.(label); };
+          frow.append(button, edit); nav.append(frow); return;
+        }
         if (!node) { nav.append(button); return; }
         const row = document.createElement('div'); row.className = 'proj-row'; row.style.paddingInlineStart = node.depth * 1 + 'rem';
         row.draggable = true; row.dataset.drag = 'project'; row.dataset.id = label; row.dataset.drop = 'project'; row.dataset.name = label;
@@ -138,6 +146,12 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {})
       const lhead = document.createElement('div'), ltitle = document.createElement('h2');
       lhead.className = 'project-head'; ltitle.textContent = 'Štítky'; lhead.append(ltitle); nav.append(lhead);
       labels.forEach(l => add('label', l.name, '🏷', l.count));
+      const fhead = document.createElement('div'), ftitle = document.createElement('h2'), fplus = document.createElement('button');
+      fhead.className = 'project-head'; ftitle.textContent = 'Filtry';
+      fplus.type = 'button'; fplus.textContent = '+'; fplus.setAttribute('aria-label', 'Přidat filtr');
+      fplus.onclick = () => { if (mobile.matches) { menu.open = false; summary.focus(); } filterActions.add?.(); };
+      fhead.append(ftitle, fplus); nav.append(fhead);
+      filters.forEach(f => add('filter', f.name, '▽', 0));
       if (focused && menu.open) nav.querySelector('[aria-current]')?.focus();
     }
   };

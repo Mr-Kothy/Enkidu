@@ -1,4 +1,4 @@
-import {openTasks,tasksOperation,addProject,moveProject,saveProjectOrder,addSection,listProjectRows,listSections} from './storage.js';
+import {openTasks,tasksOperation,addProject,moveProject,saveProjectOrder,addSection,listProjectRows,listSections,listFilters,saveFilter,deleteFilter} from './storage.js';
 import {dayKey,sidebar,taskGroups} from './sidebar.js';
 import {taskDetail} from './task-detail.js';
 import {projectDialog} from './project-dialog.js';
@@ -6,11 +6,12 @@ import {runFilter,FilterError} from './filter.js';
 import {taskOverlay} from './task-overlay.js';
 import {nextOccurrence} from './recurrence.js';
 import {enableDnd,planMove,subtreeIds} from './dnd.js';
+import {filterDialog} from './filter-dialog.js';
 const get=id=>document.getElementById(id);
 const status=get('status'), list=get('tasks');
 const report=()=>{status.textContent='Úložiště se nepodařilo načíst nebo zapsat.';};
 const FOLD='enkidu-folded';
-let tasks=[], projectRows=[], sectionList=[], openProject, overlay, folded=new Set();
+let tasks=[], projectRows=[], sectionList=[], filterList=[], openProject, openFilter, overlay, folded=new Set();
 const byPosition=list=>list.sort((x,y)=>(x.position??0)-(y.position??0));
 const fullRows=()=>{const names=new Set(projectRows.map(p=>p.name));return [...projectRows,...[...new Set(tasks.map(t=>t.project).filter(Boolean))].filter(n=>!names.has(n)).map(name=>({name,parent:null,position:0}))];};
 const allProjects=()=>[...new Set([...projectRows.map(p=>p.name),...tasks.map(t=>t.project)].filter(Boolean))];
@@ -23,7 +24,7 @@ searchBox.innerHTML=`<input type='search' aria-label='Hledat úkoly' placeholder
 list.before(searchBox);
 const searchInput=searchBox.querySelector('input'), searchHint=searchBox.querySelector('p');
 searchInput.addEventListener('input',()=>render());
-const side=sidebar(()=>{render();if(side.current().kind==='search')searchInput.focus();},()=>openProject?.(),()=>overlay?.open());
+const side=sidebar(()=>{render();if(side.current().kind==='search')searchInput.focus();},()=>openProject?.(),()=>overlay?.open(),{add:()=>openFilter?.(null),edit:name=>openFilter?.(filterList.find(f=>f.name===name))});
 document.addEventListener('keydown',e=>{
  if(e.key.toLowerCase()==='q'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,textarea,select,[contenteditable],dialog')&&!document.querySelector('dialog[open]')&&document.body.dataset.calendar!=='open'){e.preventDefault();overlay?.open();}
 });
@@ -43,6 +44,24 @@ openProject=projectDialog(async (name,parent)=>{
  if(!projectRows.some(p=>p.name===name))projectRows.push({name,parent:parent||null,position});
  render();
 },allProjects);
+openFilter=filterDialog({
+ names:()=>filterList.map(f=>f.name),
+ check:q=>{runFilter(q,[],{today:dayKey()});},
+ save:async (f,old)=>{
+  const position=old?(old.position??0):Math.max(0,...filterList.map(x=>x.position??0))+1024;
+  const id=await saveFilter(db,{id:f.id,name:f.name,query:f.query,position});
+  const row={id,name:f.name,query:f.query,position},i=filterList.findIndex(x=>x.id===id);
+  if(i>=0)filterList[i]=row;else filterList.push(row);
+  filterList.sort((x,y)=>(x.position??0)-(y.position??0));
+  const cur=side.current();if(old&&cur.kind==='filter'&&cur.label===old.name)side.select('filter',f.name);
+  render();status.textContent='Filtr uložen.';
+ },
+ remove:async f=>{
+  await deleteFilter(db,f.id);filterList=filterList.filter(x=>x.id!==f.id);
+  const cur=side.current();if(cur.kind==='filter'&&cur.label===f.name)side.select('inbox','Inbox');
+  render();status.textContent='Filtr smazán.';
+ }
+});
 const moveState=()=>({tasks,projectRows:fullRows(),sections:sectionList,today:dayKey()});
 async function applyMove(plan){
  if(plan.type==='project'){
@@ -122,13 +141,18 @@ function searchGroups(today){
   return [{label:'',rows:runFilter('search: '+q,tasks,{today})[0]}];
  }
 }
+function filterGroups(name,today){
+ const f=filterList.find(x=>x.name===name);if(!f)return [];
+ try{const lists=runFilter(f.query,tasks,{today});return lists.map((rows,i)=>({label:lists.length>1?`Seznam ${i+1}`:'',rows}));}
+ catch(e){if(!(e instanceof FilterError))throw e;status.textContent='Filtr „'+name+'“: '+e.message;return [];}
+}
 function render(focusKey){
- side.refresh(tasks,projectRows);
+ side.refresh(tasks,projectRows,filterList);
  const view=side.current(), today=dayKey();
  searchBox.hidden=view.kind!=='search';list.dataset.view=view.kind;
  if(view.kind==='project'||view.kind==='inbox'){list.dataset.drop='section';list.dataset.project=view.kind==='project'?view.label:'';list.dataset.section='';}
  else{delete list.dataset.drop;delete list.dataset.project;delete list.dataset.section;}
- const groups=(view.kind==='search'?searchGroups(today):taskGroups(tasks,view,today,sectionList,projectRows)).filter(group=>group.rows.length||group.keepEmpty);
+ const groups=(view.kind==='search'?searchGroups(today):view.kind==='filter'?filterGroups(view.label,today):taskGroups(tasks,view,today,sectionList,projectRows)).filter(group=>group.rows.length||group.keepEmpty);
  if(view.kind==='search'&&searchInput.value.trim()&&!groups.length&&!searchHint.textContent)searchHint.textContent='Nic nenalezeno.';
  const progress=new Map(), names=new Map(tasks.map(t=>[t.id,t.title]));
  for(const t of tasks){if(!t.parentId)continue;const p=progress.get(t.parentId)||{done:0,total:0};p.total++;if(t.done)p.done++;progress.set(t.parentId,p);}
@@ -175,5 +199,6 @@ try{
  db=await openTasks();tasks=byPosition((await tasksOperation(db,'readonly',s=>s.getAll())).reverse());
  try{projectRows=await listProjectRows(db);}catch{status.textContent='Seznam projektů se nepodařilo načíst.';}
  try{sectionList=await listSections(db);}catch{status.textContent='Sekce se nepodařilo načíst.';}
+ try{filterList=await listFilters(db);}catch{status.textContent='Filtry se nepodařilo načíst.';}
  render();
 }catch{report();}
