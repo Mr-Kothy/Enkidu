@@ -1,3 +1,4 @@
+import {iconNode} from './icons.js';
 const api=()=>window.enkiduCalendars;
 const LANE=1.35,MAXL=3;
 const CSS=`.cal-month{position:relative}
@@ -79,24 +80,44 @@ function showPop(o,anchor){
 document.addEventListener('pointerdown',e=>{if(pop&&!pop.contains(e.target)&&!e.target.closest?.('.cal-ev,.ev-item,.ev-bar'))closePop();},true);
 document.addEventListener('keydown',e=>{if(pop&&e.key==='Escape')closePop();});
 addEventListener('resize',closePop);
+let ctx=null;
+const closeCtx=()=>{ctx?.remove();ctx=null;};
+function eventMenu(o,x,y){
+ closeCtx();
+ const m=document.createElement('div');m.className='ctx-menu';m.setAttribute('role','menu');ctx=m;
+ const item=(label,icon,fn)=>{const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.append(iconNode(icon),document.createTextNode(label));b.onclick=()=>{closeCtx();fn();};m.append(b);};
+ item('Zobrazit detail','open',()=>showPop(o,{getBoundingClientRect:()=>({left:x,right:x,top:y,bottom:y})}));
+ if(o.location)item('Otevřít místo v Mapách','open',()=>window.open('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(o.location),'_blank','noopener'));
+ item('Zkopírovat název','copy',()=>navigator.clipboard?.writeText(o.title));
+ if(o.calId&&api())item('Skrýt kalendář'+(o.calendar?' „'+o.calendar+'“':''),'x',()=>api().updateCalendar(o.calId,{enabled:false}));
+ m.style.left='0px';m.style.top='0px';document.body.append(m);
+ const w=m.offsetWidth,h=m.offsetHeight;
+ m.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+'px';
+ m.querySelector('button')?.focus({preventScroll:true});
+}
+const ctxOn=(b,o)=>{b.oncontextmenu=ev=>{ev.preventDefault();ev.stopPropagation();closePop();eventMenu(o,ev.clientX,ev.clientY);};};
+document.addEventListener('pointerdown',ev=>{if(ctx&&!ctx.contains(ev.target))closeCtx();},true);
+document.addEventListener('keydown',ev=>{if(ctx&&ev.key==='Escape')closeCtx();});
+addEventListener('resize',closeCtx);
+window.enkiduEventMenu=eventMenu;
 function chip(o){
  const b=document.createElement('button');b.type='button';b.className='cal-chip cal-ev';b.style.setProperty('--c',color(o));
  if(o.allDay)b.dataset.allday='';if(o.first===false)b.dataset.cont='';
  const d=document.createElement('i');d.className='d';const t=document.createElement('span');t.className='t';t.textContent=o.title;b.append(d,t);
  if(!o.allDay){const tm=document.createElement('span');tm.className='tm';tm.textContent=hm(o.start);b.append(tm);}
  b.title=o.title+'  ·  '+(isMulti(o)?rangeText(o):dayLabel(o))+(o.calendar?'  ·  '+o.calendar:'');
- b.onclick=e=>{e.stopPropagation();showPop(o,b);};
+ b.onclick=e=>{e.stopPropagation();showPop(o,b);};ctxOn(b,o);
  return b;
 }
 function item(o,whole,compact){
  const b=document.createElement('button');b.type='button';b.className='ev-item';b.style.setProperty('--c',color(o));
  const bar=document.createElement('span');bar.className='bar';const tm=document.createElement('span');tm.className='tm';tm.textContent=dayLabel(o,whole);
  const t=document.createElement('span');t.className='t';t.textContent=o.title;
- if(compact){b.classList.add('compact');b.append(bar,t);b.onclick=()=>showPop(o,b);return b;}
+ if(compact){b.classList.add('compact');b.append(bar,t);b.onclick=()=>showPop(o,b);ctxOn(b,o);return b;}
  b.append(bar,tm,t);
  const sub=[isMulti(o)?rangeText(o):'',o.calendar,o.location].filter(Boolean).join(' · ');
  if(sub){const s=document.createElement('span');s.className='sub';s.textContent=sub;b.append(s);}
- b.onclick=()=>showPop(o,b);
+ b.onclick=()=>showPop(o,b);ctxOn(b,o);
  return b;
 }
 const search=()=>(document.querySelector('.cal-search')?.value||'').trim().toLocaleLowerCase('cs');
@@ -130,7 +151,7 @@ function makeBar(s,offPx){
  const t=document.createElement('span');t.className='t';t.textContent=o.title;b.append(t);
  if(!o.allDay&&!s.capR){const z=document.createElement('span');z.className='tm';z.textContent=hm(o.end);b.append(z);}
  b.title=o.title+'  ·  '+rangeText(o)+(o.calendar?'  ·  '+o.calendar:'');
- b.onclick=e=>{e.stopPropagation();showPop(o,b);};
+ b.onclick=e=>{e.stopPropagation();showPop(o,b);};ctxOn(b,o);
  return b;
 }
 function injectGrid(){

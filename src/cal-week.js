@@ -115,9 +115,14 @@ async function commit(t,{day,time,dur}){
  }catch{say('Úkol se nepodařilo uložit.');}
  render();
 }
+function taskMenu(t,x,y){
+ const p=document.createElement('li');p.className='task';p.dataset.id=String(t.id);p.style.cssText='position:fixed;left:-9999px;top:0';document.body.append(p);
+ p.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:x,clientY:y}));p.remove();
+}
 function bindTask(el,t,kind){
+ el.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();taskMenu(t,ev.clientX,ev.clientY);});
  el.addEventListener('pointerdown',e=>{
-  if(e.button!==0)return;
+  if(e.button!==0||e.ctrlKey)return;
   const h=e.target.closest?.('.wk-rz');
   const sx=e.clientX,sy=e.clientY,rect=el.getBoundingClientRect(),dur0=taskDuration(t),time0=taskTime(t);
   const start0=toMin(time0);
@@ -242,7 +247,7 @@ function render(){
    if(!o.allDay&&!s.capL){const x=document.createElement('span');x.className='tm';x.textContent=hm(o.start);b.append(x);}
    const t=document.createElement('span');t.className='t';t.textContent=o.title;b.append(t);
    if(!o.allDay&&!s.capR){const x=document.createElement('span');x.className='tm';x.textContent=hm(o.end);b.append(x);}
-   b.onclick=e=>{e.stopPropagation();window.enkiduEventPopup?.(o,b);};
+   b.onclick=e=>{e.stopPropagation();window.enkiduEventPopup?.(o,b);};b.oncontextmenu=ev=>{ev.preventDefault();ev.stopPropagation();window.enkiduEventMenu?.(o,ev.clientX,ev.clientY);};
    layer.append(b);
   }
   adc.append(layer);
@@ -257,7 +262,7 @@ function render(){
    const t=document.createElement('span');t.className='t';const tm=document.createElement('span');tm.className='tm';
    if(it.ev){
     b.dataset.ev='';b.style.setProperty('--c',it.ev.color||'var(--accent)');t.textContent=it.ev.title;tm.textContent=hm(it.ev.start)+'–'+hm(it.ev.end);
-    b.onclick=e=>{e.stopPropagation();window.enkiduEventPopup?.(it.ev,b);};
+    b.onclick=e=>{e.stopPropagation();window.enkiduEventPopup?.(it.ev,b);};b.oncontextmenu=ev=>{ev.preventDefault();ev.stopPropagation();window.enkiduEventMenu?.(it.ev,ev.clientX,ev.clientY);};
    }else{
     b.dataset.task='';b.style.setProperty('--c',colorOf(it.t));if(it.t.done)b.dataset.done='';
     t.textContent=it.t.title;tm.textContent=fmt(it.s)+'–'+fmt(it.e);
