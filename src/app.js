@@ -1,4 +1,4 @@
-import {openTasks,tasksOperation,addProject,moveProject,listProjectRows,listSections} from './storage.js';
+import {openTasks,tasksOperation,addProject,moveProject,saveProjectOrder,addSection,listProjectRows,listSections} from './storage.js';
 import {dayKey,sidebar,taskGroups} from './sidebar.js';
 import {taskDetail} from './task-detail.js';
 import {projectDialog} from './project-dialog.js';
@@ -11,6 +11,8 @@ const status=get('status'), list=get('tasks');
 const report=()=>{status.textContent='Úložiště se nepodařilo načíst nebo zapsat.';};
 const FOLD='enkidu-folded';
 let tasks=[], projectRows=[], sectionList=[], openProject, overlay, folded=new Set();
+const byPosition=list=>list.sort((x,y)=>(x.position??0)-(y.position??0));
+const fullRows=()=>{const names=new Set(projectRows.map(p=>p.name));return [...projectRows,...[...new Set(tasks.map(t=>t.project).filter(Boolean))].filter(n=>!names.has(n)).map(name=>({name,parent:null,position:0}))];};
 const allProjects=()=>[...new Set([...projectRows.map(p=>p.name),...tasks.map(t=>t.project)].filter(Boolean))];
 try{const raw=JSON.parse(localStorage.getItem(FOLD));if(Array.isArray(raw))folded=new Set(raw.filter(x=>typeof x==='string'));}catch{}
 const css=document.createElement('style');
@@ -29,42 +31,65 @@ let db;
 const save=task=>tasksOperation(db,'readwrite',s=>s.put(task));
 overlay=taskOverlay({
  context:()=>{const view=side.current();return {projects:allProjects(),sections:sectionList,tasks,defaults:{day:view.kind==='today'?dayKey():'',project:view.kind==='project'?view.label:'',tags:view.kind==='label'?[view.label]:[]}};},
- save:async task=>{const id=await save(task);tasks.unshift({...task,id});render();status.textContent='Úkol uložen.';}
+ save:async task=>{const id=await save(task);tasks.unshift({...task,id});byPosition(tasks);render();status.textContent='Úkol uložen.';}
 });
 get('open-add').onclick=()=>overlay.open();
 async function update(task){await save(task);tasks=tasks.map(t=>t.id===task.id?task:t);render();}
 const detail=taskDetail(async task=>{await update(task);status.textContent='Změny uloženy.';});
 openProject=projectDialog(async (name,parent)=>{
  if(!db)throw new Error('Úložiště není připravené.');
- await addProject(db,name,parent);
- if(!projectRows.some(p=>p.name===name))projectRows.push({name,parent:parent||null});
+ const max=Math.max(0,...projectRows.filter(r=>(r.parent||null)===(parent||null)).map(r=>r.position??0)), position=max>0?max+1024:0;
+ await addProject(db,name,parent,position);
+ if(!projectRows.some(p=>p.name===name))projectRows.push({name,parent:parent||null,position});
  render();
 },allProjects);
-const moveState=()=>({tasks,projectRows,today:dayKey()});
+const moveState=()=>({tasks,projectRows:fullRows(),sections:sectionList,today:dayKey()});
 async function applyMove(plan){
  if(plan.type==='project'){
   await moveProject(db,plan.name,plan.parent);
   const row=projectRows.find(r=>r.name===plan.name);
-  if(row)row.parent=plan.parent;else projectRows.push({name:plan.name,parent:plan.parent});
+  if(row)row.parent=plan.parent;else projectRows.push({name:plan.name,parent:plan.parent,position:0});
   status.textContent=plan.parent?`Projekt „${plan.name}“ přesunut pod „${plan.parent}“.`:`Projekt „${plan.name}“ je nyní hlavní projekt.`;
   render();return;
  }
+ if(plan.type==='projectOrder'){
+  await saveProjectOrder(db,plan.updates);
+  for(const u of plan.updates){const row=projectRows.find(r=>r.name===u.name);if(row){row.parent=u.parent;row.position=u.position;}else projectRows.push({name:u.name,parent:u.parent,position:u.position});}
+  status.textContent='Pořadí projektů změněno.';render();return;
+ }
+ if(plan.type==='sectionOrder'){
+  for(const u of plan.updates)await addSection(db,{project:u.project,name:u.name,position:u.position});
+  for(const u of plan.updates){const s=sectionList.find(x=>x.project===u.project&&x.name===u.name);if(s)s.position=u.position;}
+  byPosition(sectionList);status.textContent='Pořadí sekcí změněno.';render();return;
+ }
  if(plan.type==='self'){await update({...plan.task,...plan.patch});status.textContent='Úkol upraven.';return;}
  const ids=subtreeIds(tasks,plan.task.id), changed=[];
- for(const t of tasks){
-  if(!ids.has(String(t.id)))continue;
-  const next={...t,project:plan.project,section:plan.section};
-  if(String(t.id)===String(plan.task.id)&&t.parentId!=null){const parent=tasks.find(p=>String(p.id)===String(t.parentId));if(parent&&(parent.project||'')!==plan.project)next.parentId=null;}
-  changed.push(next);
+ if(plan.type==='place'){
+  for(const t of tasks){
+   const inTree=ids.has(String(t.id)), position=plan.positions.get(String(t.id));
+   if(!inTree&&position===undefined)continue;
+   const next={...t};
+   if(inTree){next.project=plan.project;next.section=plan.section;}
+   if(String(t.id)===String(plan.task.id))next.parentId=plan.parentId;
+   if(position!==undefined)next.position=position;
+   changed.push(next);
+  }
+ }else{
+  for(const t of tasks){
+   if(!ids.has(String(t.id)))continue;
+   const next={...t,project:plan.project,section:plan.section};
+   if(String(t.id)===String(plan.task.id)&&t.parentId!=null){const parent=tasks.find(p=>String(p.id)===String(t.parentId));if(parent&&(parent.project||'')!==plan.project)next.parentId=null;}
+   changed.push(next);
+  }
  }
  for(const t of changed)await save(t);
  const byId=new Map(changed.map(t=>[String(t.id),t]));
- tasks=tasks.map(t=>byId.get(String(t.id))||t);render();
- status.textContent=changed.length>1?`Přesunuto: ${changed.length} úkolů (včetně podúkolů).`:'Úkol přesunut.';
+ tasks=byPosition(tasks.map(t=>byId.get(String(t.id))||t));render();
+ status.textContent=plan.type==='place'?'Pořadí úkolů změněno.':changed.length>1?`Přesunuto: ${changed.length} úkolů (včetně podúkolů).`:'Úkol přesunut.';
 }
 enableDnd({
- canDrop:(drag,target)=>!!planMove(drag,target,moveState()),
- onDrop:async(drag,target)=>{const plan=planMove(drag,target,moveState());if(!plan)return;try{await applyMove(plan);}catch{report();}}
+ plan:(drag,target)=>planMove(drag,target,moveState()),
+ onDrop:async plan=>{try{await applyMove(plan);}catch{report();}}
 });
 function arrange(rows){
  const ids=new Set(rows.map(t=>t.id)), kids=new Map(), roots=[], out=[], seen=new Set();
@@ -108,11 +133,11 @@ function render(focusKey){
  const progress=new Map(), names=new Map(tasks.map(t=>[t.id,t.title]));
  for(const t of tasks){if(!t.parentId)continue;const p=progress.get(t.parentId)||{done:0,total:0};p.total++;if(t.done)p.done++;progress.set(t.parentId,p);}
  list.replaceChildren();
- for(const {label:groupLabel,rows,drop} of groups){
+ for(const {label:groupLabel,rows,drop,sortable} of groups){
   const key=`${view.kind}:${view.label}:${groupLabel}`, isFolded=folded.has(key);
   if(groupLabel){
    const head=document.createElement('li'), toggle=document.createElement('button'), h=document.createElement('h2');
-   head.className='section-head';if(drop){head.dataset.drop='section';head.dataset.project=drop.project;head.dataset.section=drop.section;}toggle.type='button';toggle.className='fold';toggle.dataset.key=key;toggle.textContent='⌄';
+   head.className='section-head';if(drop){head.dataset.drop='section';head.dataset.project=drop.project;head.dataset.section=drop.section;if(sortable){head.draggable=true;head.dataset.drag='section';head.dataset.id=JSON.stringify([drop.project,drop.section]);}}toggle.type='button';toggle.className='fold';toggle.dataset.key=key;toggle.textContent='⌄';
    toggle.setAttribute('aria-expanded',String(!isFolded));toggle.setAttribute('aria-label',(isFolded?'Rozbalit: ':'Sbalit: ')+groupLabel);
    toggle.onclick=()=>{if(isFolded)folded.delete(key);else folded.add(key);try{localStorage.setItem(FOLD,JSON.stringify([...folded]));}catch{}render(key);};
    h.textContent=groupLabel;head.append(toggle,h,chip('count',String(rows.length)));list.append(head);
@@ -147,7 +172,7 @@ function render(focusKey){
  if(focusKey)[...list.querySelectorAll('.fold')].find(b=>b.dataset.key===focusKey)?.focus();
 }
 try{
- db=await openTasks();tasks=(await tasksOperation(db,'readonly',s=>s.getAll())).reverse();
+ db=await openTasks();tasks=byPosition((await tasksOperation(db,'readonly',s=>s.getAll())).reverse());
  try{projectRows=await listProjectRows(db);}catch{status.textContent='Seznam projektů se nepodařilo načíst.';}
  try{sectionList=await listSections(db);}catch{status.textContent='Sekce se nepodařilo načíst.';}
  render();

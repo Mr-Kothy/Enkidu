@@ -1,3 +1,4 @@
+import {orderRows} from './dnd.js';
 export const dayKey = (date = new Date()) => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, '0')).join('-');
 const ICONS = ['#','🏠','💼','📚','🛒','✈️','💡','🎯','❤️','🧾','🚗','🎮','🛠️','📞','🎓','💪','🍽️','🌱','⭐','📁','☕'];
 const ICON_KEY = 'enkidu-project-icons';
@@ -11,7 +12,7 @@ function saveIcon(name, icon) {
 }
 export function projectTree(rows, folded = new Set()) {
   const names = new Set(rows.map(r => r.name)), kids = new Map(), roots = [], out = [], seen = new Set();
-  const cmp = (a, b) => a.localeCompare(b, 'cs');
+  const rowOf = new Map(rows.map(r => [r.name, r])), cmp = (a, b) => orderRows(rowOf.get(a), rowOf.get(b));
   for (const r of rows) {
     if (r.parent && r.parent !== r.name && names.has(r.parent)) { if (!kids.has(r.parent)) kids.set(r.parent, []); kids.get(r.parent).push(r.name); }
     else roots.push(r.name);
@@ -76,8 +77,8 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {})
       const focused = nav.contains(document.activeElement);
       const today = dayKey(), open = tasks.filter(t => !t.done), icons = loadIcons();
       const rowMap = new Map();
-      for (const item of saved) { const row = typeof item === 'string' ? {name: item, parent: null} : {name: item.name, parent: item.parent || null}; if (row.name) rowMap.set(row.name, row); }
-      for (const t of tasks) if (t.project && !rowMap.has(t.project)) rowMap.set(t.project, {name: t.project, parent: null});
+      for (const item of saved) { const row = typeof item === 'string' ? {name: item, parent: null, position: 0} : {name: item.name, parent: item.parent || null, position: item.position ?? 0}; if (row.name) rowMap.set(row.name, row); }
+      for (const t of tasks) if (t.project && !rowMap.has(t.project)) rowMap.set(t.project, {name: t.project, parent: null, position: 0});
       const folded = loadFolded(), tree = projectTree([...rowMap.values()], folded), projects = [...rowMap.keys()];
       if (view.kind==='project' && !projects.includes(view.label)) view = {kind:'inbox',label:'Inbox'};
       const labelMap = new Map();
@@ -143,7 +144,7 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {})
 }
 export function taskGroups(tasks, view, today=dayKey(), sections=[], projectRows=[]) {
   const open=tasks.filter(t=>!t.done);
-  const group=(label,rows,keepEmpty=false,drop=null)=>({label,rows,keepEmpty,drop});
+  const group=(label,rows,keepEmpty=false,drop=null,sortable=false)=>({label,rows,keepEmpty,drop,sortable});
   if(view.kind==='today') return [group('Po termínu',open.filter(t=>t.day&&t.day<today).sort((a,b)=>a.day.localeCompare(b.day))),group('Dnes',open.filter(t=>t.day===today))];
   if(view.kind==='upcoming') return [...new Set(open.filter(t=>t.day>today).map(t=>t.day))].sort().map(day=>group(new Intl.DateTimeFormat('cs-CZ',{dateStyle:'long'}).format(new Date(day+'T12:00:00')),open.filter(t=>t.day===day)));
   if(view.kind==='done') return [group('',tasks.filter(t=>t.done))];
@@ -152,9 +153,9 @@ export function taskGroups(tasks, view, today=dayKey(), sections=[], projectRows
     const known=sections.filter(s=>s.project===view.label).sort((a,b)=>(a.position??0)-(b.position??0)).map(s=>s.name);
     const extra=[...new Set(base.map(t=>t.section).filter(s=>s&&!known.includes(s)))].sort((a,b)=>a.localeCompare(b,'cs'));
     const subs = [], seenSub = new Set([view.label]);
-    const walk = parent => { for (const c of projectRows.filter(p => p.parent === parent).map(p => p.name).sort((a,b)=>a.localeCompare(b,'cs'))) { if (seenSub.has(c)) continue; seenSub.add(c); subs.push(c); walk(c); } };
+    const walk = parent => { for (const c of projectRows.filter(p => p.parent === parent).sort(orderRows).map(p => p.name)) { if (seenSub.has(c)) continue; seenSub.add(c); subs.push(c); walk(c); } };
     walk(view.label);
-    return [group('',base.filter(t=>!t.section)),...[...known,...extra].map(name=>group(name,base.filter(t=>t.section===name),true,{project:view.label,section:name})),...subs.map(name=>group('# '+name,open.filter(t=>t.project===name),true,{project:name,section:''}))];
+    return [group('',base.filter(t=>!t.section)),...known.map(name=>group(name,base.filter(t=>t.section===name),true,{project:view.label,section:name},true)),...extra.map(name=>group(name,base.filter(t=>t.section===name),true,{project:view.label,section:name})),...subs.map(name=>group('# '+name,open.filter(t=>t.project===name),true,{project:name,section:''}))];
   }
   if(view.kind==='label'){const k=view.label.toLocaleLowerCase('cs');return [group('',open.filter(t=>(t.tags||[]).some(x=>String(x).replace(/^@/,'').trim().toLocaleLowerCase('cs')===k)))];}
   if(view.kind==='search') return [];

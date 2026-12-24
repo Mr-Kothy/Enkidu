@@ -1,6 +1,10 @@
-const CSS = '[data-dragging]{opacity:.45}[data-drop-over]{outline:2px dashed var(--accent);outline-offset:-2px;border-radius:.5rem}[data-drag]{cursor:grab}';
+const CSS = '[data-dragging]{opacity:.45}[data-drop-over]:not([data-drop-pos=before]):not([data-drop-pos=after]){outline:2px dashed var(--accent);outline-offset:-2px;border-radius:.5rem}[data-drop-pos=before]{box-shadow:0 -2px 0 var(--accent)}[data-drop-pos=after]{box-shadow:0 2px 0 var(--accent)}[data-drag]{cursor:grab}';
 const key = v => String(v);
 const norm = v => String(v).replace(/^@/, '').trim().toLocaleLowerCase('cs');
+const sameParent = (a, b) => key(a ?? '') === key(b ?? '');
+const fracOf = t => { const f = Number(t.frac); return Number.isFinite(f) ? f : 0.5; };
+const renumber = (items, id, pos) => { const out = new Map(); items.forEach((it, i) => { const p = (i + 1) * 1024; if ((pos(it) ?? 0) !== p) out.set(id(it), p); }); return out; };
+export const orderRows = (a, b) => (a.position ?? 0) - (b.position ?? 0) || a.name.localeCompare(b.name, 'cs');
 
 export function subtreeIds(tasks, id) {
   const out = new Set([key(id)]); let grew = true;
@@ -12,7 +16,18 @@ export function projectDescendants(rows, name) {
   while (grew) { grew = false; for (const r of rows) if (r.parent && out.has(r.parent) && !out.has(r.name)) { out.add(r.name); grew = true; } }
   out.delete(name); return out;
 }
-export function planMove(drag, target, {tasks, projectRows, today}) {
+function planPlace(task, other, after, tasks) {
+  const project = other.project || '', section = other.section || '', parentId = other.parentId ?? null;
+  const inBox = t => !t.done && (t.project || '') === project && (t.section || '') === section && sameParent(t.parentId, parentId);
+  const sibs = tasks.filter(t => inBox(t) && key(t.id) !== key(task.id));
+  const idx = sibs.findIndex(t => key(t.id) === key(other.id)); if (idx < 0) return null;
+  const at = idx + (after ? 1 : 0), order = [...sibs.slice(0, at), task, ...sibs.slice(at)];
+  const same = (task.project || '') === project && (task.section || '') === section && sameParent(task.parentId, parentId);
+  if (same && tasks.filter(inBox).map(t => key(t.id)).join() === order.map(t => key(t.id)).join()) return null;
+  return {type: 'place', task, project, section, parentId, positions: renumber(order, t => key(t.id), t => t.position), pos: after ? 'after' : 'before'};
+}
+export function planMove(drag, target, {tasks, projectRows, sections = [], today}) {
+  const f = fracOf(target);
   if (drag.kind === 'task') {
     const task = tasks.find(t => key(t.id) === key(drag.id)); if (!task) return null;
     let project, section;
@@ -23,6 +38,7 @@ export function planMove(drag, target, {tasks, projectRows, today}) {
       case 'task': {
         if (subtreeIds(tasks, task.id).has(key(target.id))) return null;
         const other = tasks.find(t => key(t.id) === key(target.id)); if (!other) return null;
+        if (!task.done && !other.done) return planPlace(task, other, f >= 0.5, tasks);
         project = other.project || ''; section = other.section || ''; break;
       }
       case 'today': return task.day === today ? null : {type: 'self', task, patch: {day: today}};
@@ -33,21 +49,47 @@ export function planMove(drag, target, {tasks, projectRows, today}) {
     return {type: 'tree', task, project, section};
   }
   if (drag.kind === 'project') {
-    const name = drag.id; let parent;
-    if (target.drop === 'inbox') parent = null; else if (target.drop === 'project') parent = target.name; else return null;
-    if (parent === name || (parent && projectDescendants(projectRows, name).has(parent))) return null;
-    const row = projectRows.find(r => r.name === name);
-    if ((row?.parent || null) === parent) return null;
-    return {type: 'project', name, parent};
+    const name = drag.id, rowOf = n => projectRows.find(r => r.name === n);
+    const setParent = parent => (rowOf(name)?.parent || null) === parent ? null : {type: 'project', name, parent, pos: ''};
+    if (target.drop === 'inbox') return setParent(null);
+    if (target.drop !== 'project') return null;
+    const tn = target.name;
+    if (tn === name || projectDescendants(projectRows, name).has(tn)) return null;
+    if (f >= 0.25 && f <= 0.75) return setParent(tn);
+    const parent = rowOf(tn)?.parent || null;
+    const sibs = projectRows.filter(r => r.name !== name && (r.parent || null) === parent).sort(orderRows);
+    let idx = sibs.findIndex(r => r.name === tn); if (idx < 0) return null;
+    idx += f > 0.75 ? 1 : 0;
+    const me = rowOf(name) || {name, parent: null, position: 0};
+    const order = [...sibs.slice(0, idx), me, ...sibs.slice(idx)];
+    const current = projectRows.filter(r => (r.parent || null) === parent).sort(orderRows).map(r => r.name);
+    if ((me.parent || null) === parent && current.join('\n') === order.map(r => r.name).join('\n')) return null;
+    const pos = renumber(order, r => r.name, r => r.position);
+    const updates = order.filter(r => pos.has(r.name) || r.name === name).map(r => ({name: r.name, parent: r.name === name ? parent : (r.parent || null), position: pos.get(r.name) ?? (r.position ?? 0)}));
+    return {type: 'projectOrder', name, parent, updates, pos: f > 0.75 ? 'after' : 'before'};
+  }
+  if (drag.kind === 'section') {
+    let project, name; try { [project, name] = JSON.parse(drag.id); } catch { return null; }
+    if (target.drop !== 'section' || target.project !== project || !target.section || target.section === name) return null;
+    const me = sections.find(s => s.project === project && s.name === name); if (!me) return null;
+    const byPos = (a, b) => (a.position ?? 0) - (b.position ?? 0);
+    const sibs = sections.filter(s => s.project === project && s.name !== name).sort(byPos);
+    let idx = sibs.findIndex(s => s.name === target.section); if (idx < 0) return null;
+    idx += f >= 0.5 ? 1 : 0;
+    const order = [...sibs.slice(0, idx), me, ...sibs.slice(idx)];
+    if (sections.filter(s => s.project === project).sort(byPos).map(s => s.name).join('\n') === order.map(s => s.name).join('\n')) return null;
+    const pos = renumber(order, s => s.name, s => s.position);
+    return {type: 'sectionOrder', project, updates: order.filter(s => pos.has(s.name)).map(s => ({project, name: s.name, position: pos.get(s.name)})), pos: f >= 0.5 ? 'after' : 'before'};
   }
   return null;
 }
 
-export function enableDnd({canDrop, onDrop}) {
+export function enableDnd({plan, onDrop}) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
   let drag = null, over = null;
-  const clear = () => { over?.removeAttribute('data-drop-over'); over = null; };
+  const clear = () => { over?.removeAttribute('data-drop-over'); over?.removeAttribute('data-drop-pos'); over = null; };
   const closest = (e, selector) => e.target instanceof Element ? e.target.closest(selector) : null;
+  const targetOf = (e, el) => { const r = el.getBoundingClientRect(); return {...el.dataset, frac: r.height ? (e.clientY - r.top) / r.height : 0.5}; };
   document.addEventListener('dragstart', e => {
     const el = closest(e, '[data-drag]'); if (!el) return;
     drag = {kind: el.dataset.drag, id: el.dataset.id, el};
@@ -55,17 +97,18 @@ export function enableDnd({canDrop, onDrop}) {
   });
   document.addEventListener('dragover', e => {
     if (!drag) return;
-    const el = closest(e, '[data-drop]');
-    if (!el || !canDrop(drag, {...el.dataset})) { clear(); return; }
+    const el = closest(e, '[data-drop]'); const p = el && plan(drag, targetOf(e, el));
+    if (!p) { clear(); return; }
     e.preventDefault(); e.dataTransfer.dropEffect = 'move';
     if (over !== el) { clear(); over = el; el.setAttribute('data-drop-over', ''); }
+    if (p.pos) el.setAttribute('data-drop-pos', p.pos); else el.removeAttribute('data-drop-pos');
   });
   document.addEventListener('dragleave', e => { if (over && !over.contains(e.relatedTarget)) clear(); });
   document.addEventListener('drop', e => {
     if (!drag) return;
     const el = closest(e, '[data-drop]'); if (!el) return;
-    const target = {...el.dataset}; if (!canDrop(drag, target)) return;
-    e.preventDefault(); const dragged = drag; clear(); onDrop(dragged, target);
+    const p = plan(drag, targetOf(e, el)); if (!p) return;
+    e.preventDefault(); clear(); onDrop(p);
   });
   document.addEventListener('dragend', () => { drag?.el.removeAttribute('data-dragging'); drag = null; clear(); });
 }

@@ -4,8 +4,8 @@ let client, user;
 function local(){return new Promise((resolve,reject)=>{const r=indexedDB.open('enkidu',4);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('tasks'))d.createObjectStore('tasks',{keyPath:'id',autoIncrement:true});if(!d.objectStoreNames.contains('projects'))d.createObjectStore('projects',{keyPath:'name'});if(!d.objectStoreNames.contains('sections'))d.createObjectStore('sections',{keyPath:['project','name']});if(!d.objectStoreNames.contains('filters'))d.createObjectStore('filters',{keyPath:'id'});};r.onerror=()=>reject(r.error);r.onsuccess=()=>resolve(r.result);});}
 function transaction(db,mode,action){return new Promise((resolve,reject)=>{const tx=db.transaction('tasks',mode), r=action(tx.objectStore('tasks'));tx.oncomplete=()=>resolve(r.result);tx.onabort=()=>reject(tx.error);});}
 function checked(result){if(result.error)throw result.error;return result.data;}
-function toRow(t,id){return {id,user_id:user.id,title:t.title,scheduled_day:t.day||null,project:t.project||'',section:t.section||'',recurrence:t.recurrence||'',body_markdown:t.bodyMarkdown||'',done:!!t.done,tags:t.tags??[],priority:t.priority??4,parent_id:t.parentId??null};}
-function fromRow(r){return {id:r.id,title:r.title,day:r.scheduled_day||'',project:r.project,section:r.section||'',recurrence:r.recurrence||'',bodyMarkdown:r.body_markdown,done:r.done,tags:r.tags??[],priority:r.priority??4,parentId:r.parent_id??null};}
+function toRow(t,id){return {id,user_id:user.id,title:t.title,scheduled_day:t.day||null,project:t.project||'',section:t.section||'',recurrence:t.recurrence||'',position:t.position??0,body_markdown:t.bodyMarkdown||'',done:!!t.done,tags:t.tags??[],priority:t.priority??4,parent_id:t.parentId??null};}
+function fromRow(r){return {id:r.id,title:r.title,day:r.scheduled_day||'',project:r.project,section:r.section||'',recurrence:r.recurrence||'',position:r.position??0,bodyMarkdown:r.body_markdown,done:r.done,tags:r.tags??[],priority:r.priority??4,parentId:r.parent_id??null};}
 function parentsFirst(rows){
  const ordered=[], placed=new Set();let pending=rows;
  while(pending.length){
@@ -55,7 +55,7 @@ export async function openTasks(){await ready;if(!user)return local();return {cl
 export async function tasksOperation(db,mode,action){
  if(!db.cloud)return transaction(db,mode,action);
  return action({
-  async getAll(){const all=[];for(let start=0;;start+=500){const batch=checked(await client.from('enkidu_tasks').select('id,title,scheduled_day,project,section,recurrence,body_markdown,done,tags,priority,parent_id').eq('user_id',user.id).order('id').range(start,start+499));all.push(...batch.map(fromRow));if(batch.length<500)return all;}},
+  async getAll(){const all=[];for(let start=0;;start+=500){const batch=checked(await client.from('enkidu_tasks').select('id,title,scheduled_day,project,section,recurrence,position,body_markdown,done,tags,priority,parent_id').eq('user_id',user.id).order('id').range(start,start+499));all.push(...batch.map(fromRow));if(batch.length<500)return all;}},
   async put(t){const id=t.id??crypto.randomUUID();checked(await client.from('enkidu_tasks').upsert(toRow(t,id),{onConflict:'user_id,id'}));return id;}
  });
 }
@@ -63,17 +63,21 @@ export async function listProjects(db){
  if(db.cloud){const rows=checked(await client.from('enkidu_projects').select('name').eq('user_id',user.id).order('name'));return rows.map(r=>r.name);}
  return new Promise((resolve,reject)=>{const tx=db.transaction('projects','readonly'),r=tx.objectStore('projects').getAllKeys();tx.oncomplete=()=>resolve(r.result);tx.onabort=()=>reject(tx.error);});
 }
-export async function addProject(db,name,parent=null){
- if(db.cloud){checked(await client.from('enkidu_projects').upsert({user_id:user.id,name,parent:parent||null},{onConflict:'user_id,name',ignoreDuplicates:true}));return;}
- return new Promise((resolve,reject)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put({name,parent:parent||null});tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);});
+export async function addProject(db,name,parent=null,position=0){
+ if(db.cloud){checked(await client.from('enkidu_projects').upsert({user_id:user.id,name,parent:parent||null,position},{onConflict:'user_id,name',ignoreDuplicates:true}));return;}
+ return new Promise((resolve,reject)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put({name,parent:parent||null,position});tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);});
 }
 export async function moveProject(db,name,parent){
  if(db.cloud){checked(await client.from('enkidu_projects').upsert({user_id:user.id,name,parent:parent||null},{onConflict:'user_id,name'}));return;}
- return new Promise((resolve,reject)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put({name,parent:parent||null});tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);});
+ return new Promise((resolve,reject)=>{const tx=db.transaction('projects','readwrite'),s=tx.objectStore('projects'),g=s.get(name);g.onsuccess=()=>s.put({...(g.result||{}),name,parent:parent||null});tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);});
+}
+export async function saveProjectOrder(db,updates){
+ if(db.cloud){checked(await client.from('enkidu_projects').upsert(updates.map(u=>({user_id:user.id,name:u.name,parent:u.parent||null,position:u.position})),{onConflict:'user_id,name'}));return;}
+ return new Promise((resolve,reject)=>{const tx=db.transaction('projects','readwrite'),s=tx.objectStore('projects');for(const u of updates)s.put({name:u.name,parent:u.parent||null,position:u.position});tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);});
 }
 export async function listProjectRows(db){
- if(db.cloud)return checked(await client.from('enkidu_projects').select('name,parent').eq('user_id',user.id).order('name')).map(r=>({name:r.name,parent:r.parent||null}));
- return new Promise((resolve,reject)=>{const tx=db.transaction('projects','readonly'),r=tx.objectStore('projects').getAll();tx.oncomplete=()=>resolve(r.result.map(p=>({name:p.name,parent:p.parent||null})));tx.onabort=()=>reject(tx.error);});
+ if(db.cloud)return checked(await client.from('enkidu_projects').select('name,parent,position').eq('user_id',user.id).order('name')).map(r=>({name:r.name,parent:r.parent||null,position:r.position??0}));
+ return new Promise((resolve,reject)=>{const tx=db.transaction('projects','readonly'),r=tx.objectStore('projects').getAll();tx.oncomplete=()=>resolve(r.result.map(p=>({name:p.name,parent:p.parent||null,position:p.position??0})));tx.onabort=()=>reject(tx.error);});
 }
 export async function listSections(db){
  if(db.cloud)return checked(await client.from('enkidu_sections').select('project,name,position').eq('user_id',user.id).order('position'));
