@@ -4,8 +4,8 @@ let client, user;
 function local(){return new Promise((resolve,reject)=>{const r=indexedDB.open('enkidu',1);r.onupgradeneeded=()=>r.result.createObjectStore('tasks',{keyPath:'id',autoIncrement:true});r.onerror=()=>reject(r.error);r.onsuccess=()=>resolve(r.result);});}
 function transaction(db,mode,action){return new Promise((resolve,reject)=>{const tx=db.transaction('tasks',mode), r=action(tx.objectStore('tasks'));tx.oncomplete=()=>resolve(r.result);tx.onabort=()=>reject(tx.error);});}
 function checked(result){if(result.error)throw result.error;return result.data;}
-function toRow(t,id){return {id,user_id:user.id,title:t.title,scheduled_day:t.day||null,project:t.project||'',body_markdown:t.bodyMarkdown||'',done:!!t.done};}
-function fromRow(r){return {id:r.id,title:r.title,day:r.scheduled_day||'',project:r.project,bodyMarkdown:r.body_markdown,done:r.done};}
+function toRow(t,id){return {id,user_id:user.id,title:t.title,scheduled_day:t.day||null,project:t.project||'',body_markdown:t.bodyMarkdown||'',done:!!t.done,tags:t.tags??[],priority:t.priority??4};}
+function fromRow(r){return {id:r.id,title:r.title,day:r.scheduled_day||'',project:r.project,bodyMarkdown:r.body_markdown,done:r.done,tags:r.tags??[],priority:r.priority??4};}
 async function start(){
  const header=document.querySelector('header');
  const panel=document.createElement('span'); panel.style.marginInlineStart='auto';header.append(panel);
@@ -41,7 +41,7 @@ export async function openTasks(){await ready;if(!user)return local();return {cl
 export async function tasksOperation(db,mode,action){
  if(!db.cloud)return transaction(db,mode,action);
  return action({
-  async getAll(){const all=[];for(let start=0;;start+=500){const batch=checked(await client.from('enkidu_tasks').select('id,title,scheduled_day,project,body_markdown,done').eq('user_id',user.id).order('id').range(start,start+499));all.push(...batch.map(fromRow));if(batch.length<500)return all;}},
+  async getAll(){const all=[];for(let start=0;;start+=500){const batch=checked(await client.from('enkidu_tasks').select('id,title,scheduled_day,project,body_markdown,done,tags,priority').eq('user_id',user.id).order('id').range(start,start+499));all.push(...batch.map(fromRow));if(batch.length<500)return all;}},
   async put(t){const id=t.id??crypto.randomUUID();checked(await client.from('enkidu_tasks').upsert(toRow(t,id),{onConflict:'user_id,id'}));return id;}
  });
 }
