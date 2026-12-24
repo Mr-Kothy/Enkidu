@@ -1,14 +1,16 @@
-import {openTasks,tasksOperation,listProjects,addProject,listSections} from './storage.js';
+import {openTasks,tasksOperation,addProject,listProjectRows,listSections} from './storage.js';
 import {dayKey,sidebar,taskGroups} from './sidebar.js';
 import {taskDetail} from './task-detail.js';
 import {projectDialog} from './project-dialog.js';
 import {runFilter,FilterError} from './filter.js';
 import {taskOverlay} from './task-overlay.js';
+import {nextOccurrence} from './recurrence.js';
 const get=id=>document.getElementById(id);
 const status=get('status'), list=get('tasks');
 const report=()=>{status.textContent='Úložiště se nepodařilo načíst nebo zapsat.';};
 const FOLD='enkidu-folded';
-let tasks=[], projectNames=[], sectionList=[], openProject, overlay, folded=new Set();
+let tasks=[], projectRows=[], sectionList=[], openProject, overlay, folded=new Set();
+const allProjects=()=>[...new Set([...projectRows.map(p=>p.name),...tasks.map(t=>t.project)].filter(Boolean))];
 try{const raw=JSON.parse(localStorage.getItem(FOLD));if(Array.isArray(raw))folded=new Set(raw.filter(x=>typeof x==='string'));}catch{}
 const css=document.createElement('style');
 css.textContent="#search-box{margin:0 0 1rem}#search-box p{margin:.4rem 0 0;color:var(--muted);font-size:.85rem}#tasks[data-view=search]:empty::after{content:none}";
@@ -25,18 +27,18 @@ document.addEventListener('keydown',e=>{
 let db;
 const save=task=>tasksOperation(db,'readwrite',s=>s.put(task));
 overlay=taskOverlay({
- context:()=>{const view=side.current();return {projects:projectNames,sections:sectionList,tasks,defaults:{day:view.kind==='today'?dayKey():'',project:view.kind==='project'?view.label:'',tags:view.kind==='label'?[view.label]:[]}};},
+ context:()=>{const view=side.current();return {projects:allProjects(),sections:sectionList,tasks,defaults:{day:view.kind==='today'?dayKey():'',project:view.kind==='project'?view.label:'',tags:view.kind==='label'?[view.label]:[]}};},
  save:async task=>{const id=await save(task);tasks.unshift({...task,id});render();status.textContent='Úkol uložen.';}
 });
 get('open-add').onclick=()=>overlay.open();
 async function update(task){await save(task);tasks=tasks.map(t=>t.id===task.id?task:t);render();}
 const detail=taskDetail(async task=>{await update(task);status.textContent='Změny uloženy.';});
-openProject=projectDialog(async name=>{
+openProject=projectDialog(async (name,parent)=>{
  if(!db)throw new Error('Úložiště není připravené.');
- await addProject(db,name);
- if(!projectNames.includes(name))projectNames.push(name);
+ await addProject(db,name,parent);
+ if(!projectRows.some(p=>p.name===name))projectRows.push({name,parent:parent||null});
  render();
-});
+},allProjects);
 function arrange(rows){
  const ids=new Set(rows.map(t=>t.id)), kids=new Map(), roots=[], out=[], seen=new Set();
  for(const t of rows){
@@ -69,10 +71,10 @@ function searchGroups(today){
  }
 }
 function render(focusKey){
- side.refresh(tasks,projectNames);
+ side.refresh(tasks,projectRows);
  const view=side.current(), today=dayKey();
  searchBox.hidden=view.kind!=='search';list.dataset.view=view.kind;
- const groups=(view.kind==='search'?searchGroups(today):taskGroups(tasks,view,today,sectionList)).filter(group=>group.rows.length||group.keepEmpty);
+ const groups=(view.kind==='search'?searchGroups(today):taskGroups(tasks,view,today,sectionList,projectRows)).filter(group=>group.rows.length||group.keepEmpty);
  if(view.kind==='search'&&searchInput.value.trim()&&!groups.length&&!searchHint.textContent)searchHint.textContent='Nic nenalezeno.';
  const progress=new Map(), names=new Map(tasks.map(t=>[t.id,t.title]));
  for(const t of tasks){if(!t.parentId)continue;const p=progress.get(t.parentId)||{done:0,total:0};p.total++;if(t.done)p.done++;progress.set(t.parentId,p);}
@@ -95,11 +97,21 @@ function render(focusKey){
    title.type='button';title.className='title';title.textContent=task.title;title.onclick=()=>detail(task);
    meta.className='meta';
    if(task.day){const info=dayInfo(task.day,today),due=chip('due','📅 '+info.text);if(info.state)due.dataset.state=info.state;meta.append(due);}
+   if(task.recurrence){const rec=chip('rec','🔁');rec.title=task.recurrence;meta.append(rec);}
    if(sub)meta.append(chip('sub',`⤷ ${sub.done}/${sub.total}`));
    if(depth===0&&task.parentId&&names.has(task.parentId))meta.append(chip('sub','↳ '+names.get(task.parentId)));
    for(const tag of task.tags||[])meta.append(chip('tag','🏷 '+String(tag).replace(/^@/,'')));
    if(task.project&&view.kind!=='project')meta.append(chip('proj',task.project+' #'));
-   box.onchange=async()=>{box.disabled=true;const updated={...task,done:box.checked};try{await update(updated);status.textContent=updated.done?'Úkol přesunut do Hotové.':'Úkol znovu otevřen.';}catch{box.checked=task.done;report();}finally{box.disabled=false;}};
+   box.onchange=async()=>{
+    box.disabled=true;
+    try{
+     if(box.checked&&task.recurrence){
+      let next='';try{next=nextOccurrence(task.recurrence,task.day,today);}catch{}
+      if(next){await update({...task,day:next});status.textContent='Opakující se úkol posunut na '+dayInfo(next,today).text+'.';return;}
+     }
+     const updated={...task,done:box.checked};await update(updated);status.textContent=updated.done?'Úkol přesunut do Hotové.':'Úkol znovu otevřen.';
+    }catch{box.checked=task.done;report();}finally{box.disabled=false;}
+   };
    body.append(title);if(meta.childNodes.length)body.append(meta);li.append(box,body);list.append(li);
   }
  }
@@ -107,7 +119,7 @@ function render(focusKey){
 }
 try{
  db=await openTasks();tasks=(await tasksOperation(db,'readonly',s=>s.getAll())).reverse();
- try{projectNames=await listProjects(db);}catch{status.textContent='Seznam projektů se nepodařilo načíst.';}
+ try{projectRows=await listProjectRows(db);}catch{status.textContent='Seznam projektů se nepodařilo načíst.';}
  try{sectionList=await listSections(db);}catch{status.textContent='Sekce se nepodařilo načíst.';}
  render();
 }catch{report();}

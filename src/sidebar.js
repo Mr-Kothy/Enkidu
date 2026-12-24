@@ -9,6 +9,26 @@ function saveIcon(name, icon) {
   if (icon === '#') delete all[name]; else all[name] = icon;
   try { localStorage.setItem(ICON_KEY, JSON.stringify(all)); } catch {}
 }
+export function projectTree(rows, folded = new Set()) {
+  const names = new Set(rows.map(r => r.name)), kids = new Map(), roots = [], out = [], seen = new Set();
+  const cmp = (a, b) => a.localeCompare(b, 'cs');
+  for (const r of rows) {
+    if (r.parent && r.parent !== r.name && names.has(r.parent)) { if (!kids.has(r.parent)) kids.set(r.parent, []); kids.get(r.parent).push(r.name); }
+    else roots.push(r.name);
+  }
+  const skip = name => { for (const c of kids.get(name) || []) { if (seen.has(c)) continue; seen.add(c); skip(c); } };
+  const walk = (name, depth) => {
+    if (seen.has(name)) return; seen.add(name);
+    const children = (kids.get(name) || []).sort(cmp);
+    out.push({name, depth, hasChildren: children.length > 0, folded: folded.has(name)});
+    if (folded.has(name)) skip(name); else for (const c of children) walk(c, depth + 1);
+  };
+  roots.sort(cmp).forEach(n => walk(n, 0));
+  rows.map(r => r.name).sort(cmp).forEach(n => walk(n, 0));
+  return out;
+}
+const FOLD_KEY = 'enkidu-project-folded';
+function loadFolded() { try { const raw = JSON.parse(localStorage.getItem(FOLD_KEY)); return new Set(Array.isArray(raw) ? raw.filter(x => typeof x === 'string') : []); } catch { return new Set(); } }
 export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {}) {
   const main = document.querySelector('main'), heading = main.querySelector('h1');
   const layout = document.createElement('div'), aside = document.createElement('aside');
@@ -36,6 +56,9 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {})
   picker.className = 'icon-picker'; picker.setAttribute('aria-label', 'Vyber ikonu projektu');
   picker.innerHTML = `<div class='icon-grid'></div><button type='button' data-close>Zavřít</button>`;
   document.body.append(picker);
+  const style = document.createElement('style');
+  style.textContent = '.proj-row{display:flex;align-items:center}.proj-row>button:not(.fold-toggle){flex:1;min-width:0}.fold-toggle,.fold-spacer{flex:none;width:1.3rem;text-align:center}.fold-toggle{border:0!important;background:transparent!important;padding:0!important;color:var(--muted);transition:transform .15s}.fold-toggle[aria-expanded=false]{transform:rotate(-90deg)}';
+  document.head.append(style);
   picker.querySelector('[data-close]').onclick = () => picker.close();
   const openPicker = name => {
     const grid = picker.querySelector('.icon-grid'); grid.replaceChildren();
@@ -52,7 +75,10 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {})
     refresh(tasks, saved = []) {
       const focused = nav.contains(document.activeElement);
       const today = dayKey(), open = tasks.filter(t => !t.done), icons = loadIcons();
-      const projects = [...new Set([...tasks.map(t=>t.project), ...saved].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'cs'));
+      const rowMap = new Map();
+      for (const item of saved) { const row = typeof item === 'string' ? {name: item, parent: null} : {name: item.name, parent: item.parent || null}; if (row.name) rowMap.set(row.name, row); }
+      for (const t of tasks) if (t.project && !rowMap.has(t.project)) rowMap.set(t.project, {name: t.project, parent: null});
+      const folded = loadFolded(), tree = projectTree([...rowMap.values()], folded), projects = [...rowMap.keys()];
       if (view.kind==='project' && !projects.includes(view.label)) view = {kind:'inbox',label:'Inbox'};
       const labelMap = new Map();
       for (const t of tasks) for (const raw of t.tags || []) {
@@ -75,7 +101,7 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {})
       addTask.innerHTML = `<span class='ico' aria-hidden='true'>＋</span><span class='name'>Přidat úkol</span>`;
       addTask.onclick = () => { if (mobile.matches) { menu.open = false; summary.focus(); } onAddTask(); };
       nav.append(addTask);
-      const add = (kind, label, icon, count) => {
+      const add = (kind, label, icon, count, node) => {
         const button = document.createElement('button'); button.type = 'button';
         const ico = document.createElement('span'), name = document.createElement('span');
         ico.className = 'ico'; ico.setAttribute('aria-hidden', 'true'); ico.textContent = icon;
@@ -83,7 +109,15 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {})
         if (count) { const c = document.createElement('span'); c.className = 'count'; c.textContent = count; button.append(c); }
         if (kind === view.kind && label === view.label) button.setAttribute('aria-current', 'page');
         button.onclick = () => { view = {kind,label}; if (mobile.matches) { menu.open = false; summary.focus(); } onChange(); };
-        nav.append(button);
+        if (!node) { nav.append(button); return; }
+        const row = document.createElement('div'); row.className = 'proj-row'; row.style.paddingInlineStart = node.depth * 1 + 'rem';
+        if (node.hasChildren) {
+          const fold = document.createElement('button'); fold.type = 'button'; fold.className = 'fold-toggle'; fold.textContent = '⌄';
+          fold.setAttribute('aria-expanded', String(!node.folded)); fold.setAttribute('aria-label', (node.folded ? 'Rozbalit: ' : 'Sbalit: ') + label);
+          fold.onclick = () => { const set = loadFolded(); if (node.folded) set.delete(label); else set.add(label); try { localStorage.setItem(FOLD_KEY, JSON.stringify([...set])); } catch {} onChange(); };
+          row.append(fold);
+        } else { const spacer = document.createElement('span'); spacer.className = 'fold-spacer'; row.append(spacer); }
+        row.append(button); nav.append(row);
       };
       add('search','Hledat','⌕',0);
       add('inbox','Inbox','▤',open.filter(t=>!t.project).length);
@@ -95,7 +129,7 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {})
       plus.type = 'button'; plus.textContent = '+'; plus.setAttribute('aria-label', 'Přidat projekt');
       plus.onclick = () => { if (mobile.matches) { menu.open = false; summary.focus(); } onAddProject(); };
       head.append(title, plus); nav.append(head);
-      projects.forEach(label => add('project', label, icons[label] || '#', open.filter(t=>t.project===label).length));
+      tree.forEach(node => add('project', node.name, icons[node.name] || '#', open.filter(t=>t.project===node.name).length, node));
       const lhead = document.createElement('div'), ltitle = document.createElement('h2');
       lhead.className = 'project-head'; ltitle.textContent = 'Štítky'; lhead.append(ltitle); nav.append(lhead);
       labels.forEach(l => add('label', l.name, '🏷', l.count));
@@ -103,7 +137,7 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {})
     }
   };
 }
-export function taskGroups(tasks, view, today=dayKey(), sections=[]) {
+export function taskGroups(tasks, view, today=dayKey(), sections=[], projectRows=[]) {
   const open=tasks.filter(t=>!t.done);
   const group=(label,rows,keepEmpty=false)=>({label,rows,keepEmpty});
   if(view.kind==='today') return [group('Po termínu',open.filter(t=>t.day&&t.day<today).sort((a,b)=>a.day.localeCompare(b.day))),group('Dnes',open.filter(t=>t.day===today))];
@@ -113,7 +147,10 @@ export function taskGroups(tasks, view, today=dayKey(), sections=[]) {
     const base=open.filter(t=>t.project===view.label);
     const known=sections.filter(s=>s.project===view.label).sort((a,b)=>(a.position??0)-(b.position??0)).map(s=>s.name);
     const extra=[...new Set(base.map(t=>t.section).filter(s=>s&&!known.includes(s)))].sort((a,b)=>a.localeCompare(b,'cs'));
-    return [group('',base.filter(t=>!t.section)),...[...known,...extra].map(name=>group(name,base.filter(t=>t.section===name),true))];
+    const subs = [], seenSub = new Set([view.label]);
+    const walk = parent => { for (const c of projectRows.filter(p => p.parent === parent).map(p => p.name).sort((a,b)=>a.localeCompare(b,'cs'))) { if (seenSub.has(c)) continue; seenSub.add(c); subs.push(c); walk(c); } };
+    walk(view.label);
+    return [group('',base.filter(t=>!t.section)),...[...known,...extra].map(name=>group(name,base.filter(t=>t.section===name),true)),...subs.map(name=>group('# '+name,open.filter(t=>t.project===name),true))];
   }
   if(view.kind==='label'){const k=view.label.toLocaleLowerCase('cs');return [group('',open.filter(t=>(t.tags||[]).some(x=>String(x).replace(/^@/,'').trim().toLocaleLowerCase('cs')===k)))];}
   if(view.kind==='search') return [];
