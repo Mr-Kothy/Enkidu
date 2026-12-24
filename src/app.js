@@ -1,10 +1,11 @@
-import {openTasks,tasksOperation,addProject,listProjectRows,listSections} from './storage.js';
+import {openTasks,tasksOperation,addProject,moveProject,listProjectRows,listSections} from './storage.js';
 import {dayKey,sidebar,taskGroups} from './sidebar.js';
 import {taskDetail} from './task-detail.js';
 import {projectDialog} from './project-dialog.js';
 import {runFilter,FilterError} from './filter.js';
 import {taskOverlay} from './task-overlay.js';
 import {nextOccurrence} from './recurrence.js';
+import {enableDnd,planMove,subtreeIds} from './dnd.js';
 const get=id=>document.getElementById(id);
 const status=get('status'), list=get('tasks');
 const report=()=>{status.textContent='Úložiště se nepodařilo načíst nebo zapsat.';};
@@ -39,6 +40,32 @@ openProject=projectDialog(async (name,parent)=>{
  if(!projectRows.some(p=>p.name===name))projectRows.push({name,parent:parent||null});
  render();
 },allProjects);
+const moveState=()=>({tasks,projectRows,today:dayKey()});
+async function applyMove(plan){
+ if(plan.type==='project'){
+  await moveProject(db,plan.name,plan.parent);
+  const row=projectRows.find(r=>r.name===plan.name);
+  if(row)row.parent=plan.parent;else projectRows.push({name:plan.name,parent:plan.parent});
+  status.textContent=plan.parent?`Projekt „${plan.name}“ přesunut pod „${plan.parent}“.`:`Projekt „${plan.name}“ je nyní hlavní projekt.`;
+  render();return;
+ }
+ if(plan.type==='self'){await update({...plan.task,...plan.patch});status.textContent='Úkol upraven.';return;}
+ const ids=subtreeIds(tasks,plan.task.id), changed=[];
+ for(const t of tasks){
+  if(!ids.has(String(t.id)))continue;
+  const next={...t,project:plan.project,section:plan.section};
+  if(String(t.id)===String(plan.task.id)&&t.parentId!=null){const parent=tasks.find(p=>String(p.id)===String(t.parentId));if(parent&&(parent.project||'')!==plan.project)next.parentId=null;}
+  changed.push(next);
+ }
+ for(const t of changed)await save(t);
+ const byId=new Map(changed.map(t=>[String(t.id),t]));
+ tasks=tasks.map(t=>byId.get(String(t.id))||t);render();
+ status.textContent=changed.length>1?`Přesunuto: ${changed.length} úkolů (včetně podúkolů).`:'Úkol přesunut.';
+}
+enableDnd({
+ canDrop:(drag,target)=>!!planMove(drag,target,moveState()),
+ onDrop:async(drag,target)=>{const plan=planMove(drag,target,moveState());if(!plan)return;try{await applyMove(plan);}catch{report();}}
+});
 function arrange(rows){
  const ids=new Set(rows.map(t=>t.id)), kids=new Map(), roots=[], out=[], seen=new Set();
  for(const t of rows){
@@ -74,16 +101,18 @@ function render(focusKey){
  side.refresh(tasks,projectRows);
  const view=side.current(), today=dayKey();
  searchBox.hidden=view.kind!=='search';list.dataset.view=view.kind;
+ if(view.kind==='project'||view.kind==='inbox'){list.dataset.drop='section';list.dataset.project=view.kind==='project'?view.label:'';list.dataset.section='';}
+ else{delete list.dataset.drop;delete list.dataset.project;delete list.dataset.section;}
  const groups=(view.kind==='search'?searchGroups(today):taskGroups(tasks,view,today,sectionList,projectRows)).filter(group=>group.rows.length||group.keepEmpty);
  if(view.kind==='search'&&searchInput.value.trim()&&!groups.length&&!searchHint.textContent)searchHint.textContent='Nic nenalezeno.';
  const progress=new Map(), names=new Map(tasks.map(t=>[t.id,t.title]));
  for(const t of tasks){if(!t.parentId)continue;const p=progress.get(t.parentId)||{done:0,total:0};p.total++;if(t.done)p.done++;progress.set(t.parentId,p);}
  list.replaceChildren();
- for(const {label:groupLabel,rows} of groups){
+ for(const {label:groupLabel,rows,drop} of groups){
   const key=`${view.kind}:${view.label}:${groupLabel}`, isFolded=folded.has(key);
   if(groupLabel){
    const head=document.createElement('li'), toggle=document.createElement('button'), h=document.createElement('h2');
-   head.className='section-head';toggle.type='button';toggle.className='fold';toggle.dataset.key=key;toggle.textContent='⌄';
+   head.className='section-head';if(drop){head.dataset.drop='section';head.dataset.project=drop.project;head.dataset.section=drop.section;}toggle.type='button';toggle.className='fold';toggle.dataset.key=key;toggle.textContent='⌄';
    toggle.setAttribute('aria-expanded',String(!isFolded));toggle.setAttribute('aria-label',(isFolded?'Rozbalit: ':'Sbalit: ')+groupLabel);
    toggle.onclick=()=>{if(isFolded)folded.delete(key);else folded.add(key);try{localStorage.setItem(FOLD,JSON.stringify([...folded]));}catch{}render(key);};
    h.textContent=groupLabel;head.append(toggle,h,chip('count',String(rows.length)));list.append(head);
@@ -91,7 +120,7 @@ function render(focusKey){
   if(isFolded)continue;
   for(const {task,depth} of arrange(rows)){
    const li=document.createElement('li'), box=document.createElement('input'), body=document.createElement('div'), title=document.createElement('button'), meta=document.createElement('div'), sub=progress.get(task.id);
-   li.className='task';li.dataset.priority=String(task.priority??4);if(task.done)li.dataset.done='';
+   li.className='task';li.draggable=true;li.dataset.drag='task';li.dataset.drop='task';li.dataset.id=String(task.id);li.dataset.priority=String(task.priority??4);if(task.done)li.dataset.done='';
    li.style.paddingInlineStart=Math.min(depth,5)*1.7+'rem';
    box.type='checkbox';box.className='check';box.checked=task.done;box.setAttribute('aria-label',(task.done?'Znovu otevřít: ':'Dokončit: ')+task.title);
    title.type='button';title.className='title';title.textContent=task.title;title.onclick=()=>detail(task);

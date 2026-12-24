@@ -108,9 +108,13 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {})
         name.className = 'name'; name.textContent = label; button.append(ico, name);
         if (count) { const c = document.createElement('span'); c.className = 'count'; c.textContent = count; button.append(c); }
         if (kind === view.kind && label === view.label) button.setAttribute('aria-current', 'page');
+        if (kind === 'inbox') button.dataset.drop = 'inbox';
+        else if (kind === 'today') button.dataset.drop = 'today';
+        else if (kind === 'label') { button.dataset.drop = 'label'; button.dataset.name = label; }
         button.onclick = () => { view = {kind,label}; if (mobile.matches) { menu.open = false; summary.focus(); } onChange(); };
         if (!node) { nav.append(button); return; }
         const row = document.createElement('div'); row.className = 'proj-row'; row.style.paddingInlineStart = node.depth * 1 + 'rem';
+        row.draggable = true; row.dataset.drag = 'project'; row.dataset.id = label; row.dataset.drop = 'project'; row.dataset.name = label;
         if (node.hasChildren) {
           const fold = document.createElement('button'); fold.type = 'button'; fold.className = 'fold-toggle'; fold.textContent = '⌄';
           fold.setAttribute('aria-expanded', String(!node.folded)); fold.setAttribute('aria-label', (node.folded ? 'Rozbalit: ' : 'Sbalit: ') + label);
@@ -139,7 +143,7 @@ export function sidebar(onChange, onAddProject = () => {}, onAddTask = () => {})
 }
 export function taskGroups(tasks, view, today=dayKey(), sections=[], projectRows=[]) {
   const open=tasks.filter(t=>!t.done);
-  const group=(label,rows,keepEmpty=false)=>({label,rows,keepEmpty});
+  const group=(label,rows,keepEmpty=false,drop=null)=>({label,rows,keepEmpty,drop});
   if(view.kind==='today') return [group('Po termínu',open.filter(t=>t.day&&t.day<today).sort((a,b)=>a.day.localeCompare(b.day))),group('Dnes',open.filter(t=>t.day===today))];
   if(view.kind==='upcoming') return [...new Set(open.filter(t=>t.day>today).map(t=>t.day))].sort().map(day=>group(new Intl.DateTimeFormat('cs-CZ',{dateStyle:'long'}).format(new Date(day+'T12:00:00')),open.filter(t=>t.day===day)));
   if(view.kind==='done') return [group('',tasks.filter(t=>t.done))];
@@ -150,7 +154,7 @@ export function taskGroups(tasks, view, today=dayKey(), sections=[], projectRows
     const subs = [], seenSub = new Set([view.label]);
     const walk = parent => { for (const c of projectRows.filter(p => p.parent === parent).map(p => p.name).sort((a,b)=>a.localeCompare(b,'cs'))) { if (seenSub.has(c)) continue; seenSub.add(c); subs.push(c); walk(c); } };
     walk(view.label);
-    return [group('',base.filter(t=>!t.section)),...[...known,...extra].map(name=>group(name,base.filter(t=>t.section===name),true)),...subs.map(name=>group('# '+name,open.filter(t=>t.project===name),true))];
+    return [group('',base.filter(t=>!t.section)),...[...known,...extra].map(name=>group(name,base.filter(t=>t.section===name),true,{project:view.label,section:name})),...subs.map(name=>group('# '+name,open.filter(t=>t.project===name),true,{project:name,section:''}))];
   }
   if(view.kind==='label'){const k=view.label.toLocaleLowerCase('cs');return [group('',open.filter(t=>(t.tags||[]).some(x=>String(x).replace(/^@/,'').trim().toLocaleLowerCase('cs')===k)))];}
   if(view.kind==='search') return [];

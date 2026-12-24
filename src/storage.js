@@ -67,6 +67,10 @@ export async function addProject(db,name,parent=null){
  if(db.cloud){checked(await client.from('enkidu_projects').upsert({user_id:user.id,name,parent:parent||null},{onConflict:'user_id,name',ignoreDuplicates:true}));return;}
  return new Promise((resolve,reject)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put({name,parent:parent||null});tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);});
 }
+export async function moveProject(db,name,parent){
+ if(db.cloud){checked(await client.from('enkidu_projects').upsert({user_id:user.id,name,parent:parent||null},{onConflict:'user_id,name'}));return;}
+ return new Promise((resolve,reject)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put({name,parent:parent||null});tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);});
+}
 export async function listProjectRows(db){
  if(db.cloud)return checked(await client.from('enkidu_projects').select('name,parent').eq('user_id',user.id).order('name')).map(r=>({name:r.name,parent:r.parent||null}));
  return new Promise((resolve,reject)=>{const tx=db.transaction('projects','readonly'),r=tx.objectStore('projects').getAll();tx.oncomplete=()=>resolve(r.result.map(p=>({name:p.name,parent:p.parent||null})));tx.onabort=()=>reject(tx.error);});
