@@ -6,6 +6,7 @@ import './pdash.js';
 import './wk-fit.js';
 import './cal-qy.js';
 import './dash-ui.js';
+import './dash-head.js';
 import './view-menu.js';
 import './nav-today.js';
 import './misc-ui.js';
@@ -14,6 +15,8 @@ import './multi-select.js';
 import './history-nav.js';
 import './task-look.js';
 import './task-look2.js';
+import './fab-extra.js';
+import './mob-bar.js';
 const CSS=`html body .fab{width:3.8rem;height:3.8rem;inset-inline-end:2rem;bottom:2rem}
 html body .fab .ic{width:1.7rem;height:1.7rem}
 @media(max-width:700px){html body .fab{width:4rem;height:4rem;inset-inline-end:1.5rem;bottom:calc(1.6rem + env(safe-area-inset-bottom))}}`;

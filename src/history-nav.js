@@ -1,5 +1,5 @@
 const body=document.body,nav=document.querySelector('.enkidu-layout nav');
-if(nav){
+if(nav&&!matchMedia('(max-width:700px)').matches){
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const CATS={dashboard:'Dashboard',calendar:'Kalendář',notes:'Poznámky',journal:'Deník',habits:'Návyky'};
 const catOf=()=>Object.keys(CATS).find(k=>body.dataset[k]==='open')||'todo';
