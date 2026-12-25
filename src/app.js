@@ -3,7 +3,7 @@ import {deleteTasks,deleteProjects,renameProject} from './storage-ext.js';
 import {contextMenu} from './context-menu.js';
 import {dayKey,sidebar,taskGroups} from './sidebar.js';
 import {icon,iconNode} from './icons.js';
-import {getColor,setColor} from './prefs.js';
+import {getColor,setColor,getDeadline} from './prefs.js';
 import {taskDetail} from './task-detail.js';
 import {projectDialog} from './project-dialog.js';
 import {runFilter,FilterError} from './filter.js';
@@ -20,46 +20,48 @@ const byPosition=list=>list.sort((x,y)=>(x.position??0)-(y.position??0));
 const fullRows=()=>{const names=new Set(projectRows.map(p=>p.name));return [...projectRows,...[...new Set(tasks.map(t=>t.project).filter(Boolean))].filter(n=>!names.has(n)).map(name=>({name,parent:null,position:0}))];};
 const allProjects=()=>[...new Set([...projectRows.map(p=>p.name),...tasks.map(t=>t.project)].filter(Boolean))];
 try{const raw=JSON.parse(localStorage.getItem(FOLD));if(Array.isArray(raw))folded=new Set(raw.filter(x=>typeof x==='string'));}catch{}
-const SORTK='enkidu-sort';
-let sorts={};
-try{const o=JSON.parse(localStorage.getItem(SORTK));if(o&&typeof o==='object'&&!Array.isArray(o))sorts=o;}catch{}
-const SORTS=[['manual','Ruční pořadí'],['date','Podle termínu'],['priority','Podle priority'],['az','Název A–Z'],['za','Název Z–A'],['new','Nejnovější první']];
+const VIEWK='enkidu-view';
+let views={};
+try{const o=JSON.parse(localStorage.getItem(VIEWK));if(o&&typeof o==='object'&&!Array.isArray(o))views=o;}catch{}
+const GROUPS=[['none','Bez seskupení'],['date','Termín'],['deadline','Deadline'],['priority','Priorita'],['label','Štítek'],['project','Projekt']];
+const SORTS=[['manual','Ruční pořadí'],['date','Termín'],['deadline','Deadline'],['priority','Priorita'],['label','Štítek'],['az','Název'],['created','Vytvořeno']];
+const viewKey=v=>v.kind+':'+v.label;
+const cfgOf=key=>({group:'none',sort:'manual',desc:false,...(views[key]||{})});
 const cs=(a,b)=>String(a).localeCompare(String(b),'cs');
 const idDesc=(a,b)=>{const x=Number(a.id),y=Number(b.id);return Number.isFinite(x)&&Number.isFinite(y)?y-x:cs(b.id,a.id);};
 const byPos=(a,b)=>(a.position??0)-(b.position??0);
-function sortRows(rows,mode){
- const f={date:(a,b)=>(a.day?(b.day?cs(a.day,b.day):-1):(b.day?1:0))||byPos(a,b),priority:(a,b)=>((a.priority??4)-(b.priority??4))||byPos(a,b),az:(a,b)=>cs(a.title,b.title),za:(a,b)=>cs(b.title,a.title),new:idDesc}[mode];
- return f?[...rows].sort(f):rows;
+const dlOf=t=>getDeadline(t.id)||'';
+const tagOf=t=>(t.tags||[]).map(x=>String(x).replace(/^@/,'')).sort(cs)[0]||'';
+const emptyLast=(x,y)=>x?(y?cs(x,y):-1):(y?1:0);
+function sortRows(rows,cfg){
+ const f={date:(a,b)=>emptyLast(a.day,b.day)||byPos(a,b),deadline:(a,b)=>emptyLast(dlOf(a),dlOf(b))||byPos(a,b),priority:(a,b)=>((a.priority??4)-(b.priority??4))||byPos(a,b),label:(a,b)=>emptyLast(tagOf(a),tagOf(b))||byPos(a,b),az:(a,b)=>cs(a.title,b.title),created:(a,b)=>idDesc(b,a)}[cfg.sort];
+ if(!f)return rows;
+ const out=[...rows].sort(f);
+ return cfg.desc?out.reverse():out;
 }
-function sortIcon(){
- const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');
- s.setAttribute('class','ic');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','1.8');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');s.setAttribute('aria-hidden','true');
- p.setAttribute('d','M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3');s.append(p);return s;
+function dayLabel(day,today){
+ const [y,m,d]=day.split('-').map(Number),now=new Date(),tomorrow=dayKey(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1));
+ const o={weekday:'long',day:'numeric',month:'long'};if(y!==now.getFullYear())o.year='numeric';
+ const base=new Intl.DateTimeFormat('cs-CZ',o).format(new Date(y,m-1,d));
+ return day===today?'Dnes · '+base:day===tomorrow?'Zítra · '+base:base;
 }
-let sortMenu=null,sortAnchor=null;
-const closeSort=()=>{sortMenu?.remove();sortMenu=null;sortAnchor=null;};
-function openSort(btn,key){
- if(sortMenu&&sortAnchor===btn){closeSort();return;}
- closeSort();
- const m=document.createElement('div');m.className='ctx-menu ctx2';m.setAttribute('role','menu');
- const h=document.createElement('h3');h.textContent='Řazení v sekci';m.append(h);
- const cur=sorts[key]||'manual';
- for(const [id,label] of SORTS){
-  const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');
-  if(id===cur)b.append(iconNode('check'));else{const sp=document.createElement('span');sp.style.cssText='display:inline-block;width:1.1rem;flex:none';b.append(sp);}
-  b.append(document.createTextNode(label));
-  b.onclick=()=>{if(id==='manual')delete sorts[key];else sorts[key]=id;try{localStorage.setItem(SORTK,JSON.stringify(sorts));}catch{}closeSort();render();};
-  m.append(b);
+function regroup(rows,mode,today){
+ const seen=new Set(),map=new Map();
+ const put=(k,label,t)=>{if(!map.has(k))map.set(k,{label,rows:[]});map.get(k).rows.push(t);};
+ for(const t of rows){
+  if(seen.has(t.id))continue;seen.add(t.id);
+  if(mode==='date'||mode==='deadline'){
+   const day=mode==='date'?t.day:dlOf(t);
+   if(!day)put('~',mode==='date'?'Bez termínu':'Bez deadlinu',t);
+   else if(day<today)put('0',mode==='date'?'Po termínu':'Po deadlinu',t);
+   else put(day,dayLabel(day,today),t);
+  }else if(mode==='priority'){const p=t.priority??4;put(String(p),p<4?'Priorita '+p:'Bez priority',t);}
+  else if(mode==='label'){const g=tagOf(t);put(g?'1'+g.toLocaleLowerCase('cs'):'~',g?'@'+g:'Bez štítku',t);}
+  else if(mode==='project')put(t.project?'1'+t.project:'0',t.project||'Inbox',t);
  }
- m.style.left='0px';m.style.top='0px';document.body.append(m);sortMenu=m;sortAnchor=btn;
- const r=btn.getBoundingClientRect(),w=m.offsetWidth,hh=m.offsetHeight;
- m.style.left=Math.max(8,Math.min(r.right-w,innerWidth-w-8))+'px';
- m.style.top=Math.max(8,Math.min(r.bottom+4,innerHeight-hh-8))+'px';
- m.querySelector('button')?.focus({preventScroll:true});
+ const rank=k=>k==='~'?2:k==='0'?0:1;
+ return [...map.entries()].sort((a,b)=>rank(a[0])-rank(b[0])||(rank(a[0])===1?cs(a[0],b[0]):0)).map(([,g])=>g);
 }
-document.addEventListener('pointerdown',e=>{if(sortMenu&&!sortMenu.contains(e.target)&&!e.target.closest?.('.sort-btn'))closeSort();},true);
-document.addEventListener('keydown',e=>{if(sortMenu&&e.key==='Escape')closeSort();});
-addEventListener('resize',closeSort);
 const expandSearch=q=>q.split(/([&|!(),])/).map(p=>/^\s*[@#\/]/.test(p)&&!p.includes('*')?p.replace(/(\s*)$/,'*$1'):p).join('');
 const css=document.createElement('style');
 css.textContent="#search-box{margin:0 0 1rem}#search-box p{margin:.4rem 0 0;color:var(--muted);font-size:.85rem}#tasks[data-view=search]:empty::after{content:none}";
@@ -133,6 +135,12 @@ async function applyMove(plan){
   filterList.sort((x,y)=>(x.position??0)-(y.position??0));status.textContent='Pořadí filtrů změněno.';render();return;
  }
  if(plan.type==='self'){await update({...plan.task,...plan.patch});status.textContent='Úkol upraven.';return;}
+ if(plan.type==='subtask'){
+  const next={...plan.task,parentId:plan.parent.id};
+  await save(next);
+  tasks=byPosition(tasks.map(t=>String(t.id)===String(next.id)?next:t));render();
+  status.textContent='Úkol je nyní podúkolem „'+plan.parent.title+'“.';return;
+ }
  const ids=subtreeIds(tasks,plan.task.id), changed=[];
  if(plan.type==='place'){
   for(const t of tasks){
@@ -158,7 +166,18 @@ async function applyMove(plan){
  status.textContent=plan.type==='place'?'Pořadí úkolů změněno.':changed.length>1?`Přesunuto: ${changed.length} úkolů (včetně podúkolů).`:'Úkol přesunut.';
 }
 enableDnd({
- plan:(drag,target)=>planMove(drag,target,moveState()),
+ plan:(drag,target)=>{
+  const st=moveState();
+  if(drag.kind==='task'&&target.drop==='task'){
+   const f=Number(target.frac);
+   const task=st.tasks.find(t=>String(t.id)===String(drag.id)),other=st.tasks.find(t=>String(t.id)===String(target.id));
+   if(task&&other&&!task.done&&!other.done&&f>0.25&&f<0.75){
+    if(subtreeIds(st.tasks,task.id).has(String(other.id))||String(task.parentId)===String(other.id))return null;
+    return {type:'subtask',task,parent:other};
+   }
+  }
+  return planMove(drag,target,st);
+ },
  onDrop:async plan=>{try{await applyMove(plan);}catch{report();}}
 });
 function arrange(rows){
@@ -198,13 +217,14 @@ function filterGroups(name,today){
  catch(e){if(!(e instanceof FilterError))throw e;status.textContent='Filtr „'+name+'“: '+e.message;return [];}
 }
 function render(focusKey){
- closeSort();
  side.refresh(tasks,projectRows,filterList);
  const view=side.current(), today=dayKey();
  searchBox.hidden=view.kind!=='search';list.dataset.view=view.kind;
  if(view.kind==='project'||view.kind==='inbox'){list.dataset.drop='section';list.dataset.project=view.kind==='project'?view.label:'';list.dataset.section='';}
  else{delete list.dataset.drop;delete list.dataset.project;delete list.dataset.section;}
- const groups=(view.kind==='search'?searchGroups(today):view.kind==='filter'?filterGroups(view.label,today):taskGroups(tasks,view,today,sectionList,projectRows)).filter(group=>group.rows.length||group.keepEmpty);
+ let groups=(view.kind==='search'?searchGroups(today):view.kind==='filter'?filterGroups(view.label,today):taskGroups(tasks,view,today,sectionList,projectRows)).filter(group=>group.rows.length||group.keepEmpty);
+ const vcfg=cfgOf(viewKey(view));
+ if(vcfg.group!=='none'&&view.kind!=='search')groups=regroup(groups.flatMap(g=>g.rows),vcfg.group,today).filter(g=>g.rows.length);
  if(view.kind==='search'&&searchInput.value.trim()&&!groups.length&&!searchHint.textContent)searchHint.textContent='Nic nenalezeno.';
  if(view.kind==='today'){const n=groups.reduce((sum,g)=>sum+g.rows.length,0);viewSub.textContent=n+' '+(n===1?'úkol':n>=2&&n<=4?'úkoly':'úkolů');viewSub.hidden=false;}else viewSub.hidden=true;
  const progress=new Map(), names=new Map(tasks.map(t=>[t.id,t.title]));
@@ -218,14 +238,10 @@ function render(focusKey){
    toggle.setAttribute('aria-expanded',String(!isFolded));toggle.setAttribute('aria-label',(isFolded?'Rozbalit: ':'Sbalit: ')+groupLabel);
    toggle.onclick=()=>{if(isFolded)folded.delete(key);else folded.add(key);try{localStorage.setItem(FOLD,JSON.stringify([...folded]));}catch{}render(key);};
    h.textContent=groupLabel;head.append(toggle,h,chip('count',String(rows.length)));
-   const sb=document.createElement('button'), mode=sorts[key]||'manual';
-   sb.type='button';sb.className='sort-btn';sb.append(sortIcon());if(mode!=='manual')sb.dataset.active='';
-   sb.title='Řazení: '+(SORTS.find(x=>x[0]===mode)?.[1]||'');sb.setAttribute('aria-label','Řazení úkolů v sekci '+groupLabel);sb.setAttribute('aria-haspopup','menu');
-   sb.onclick=e=>{e.stopPropagation();openSort(sb,key);};
-   head.append(sb);list.append(head);
+   list.append(head);
   }
   if(isFolded)continue;
-  for(const {task,depth} of arrange(groupLabel?sortRows(rows,sorts[key]):rows)){
+  for(const {task,depth} of arrange(sortRows(rows,vcfg))){
    const li=document.createElement('li'), box=document.createElement('input'), body=document.createElement('div'), title=document.createElement('button'), meta=document.createElement('div'), sub=progress.get(task.id);
    li.className='task';li.draggable=true;li.dataset.drag='task';li.dataset.drop='task';li.dataset.id=String(task.id);li.dataset.priority=String(task.priority??4);if(task.done)li.dataset.done='';
    li.style.paddingInlineStart=Math.min(depth,5)*1.7+'rem';
@@ -272,6 +288,16 @@ function render(focusKey){
  }
  if(focusKey)[...list.querySelectorAll('.fold')].find(b=>b.dataset.key===focusKey)?.focus();
 }
+window.enkiduView={
+ GROUPS,SORTS,
+ get(){const v=side.current();return {kind:v.kind,label:v.label,key:viewKey(v),cfg:cfgOf(viewKey(v))};},
+ set(patch){
+  const v=side.current(),key=viewKey(v),next={...cfgOf(key),...patch};
+  if(next.group==='none'&&next.sort==='manual'&&!next.desc)delete views[key];else views[key]=next;
+  try{localStorage.setItem(VIEWK,JSON.stringify(views));}catch{}
+  render();
+ }
+};
 async function reloadAll(){
  tasks=byPosition((await tasksOperation(db,'readonly',s=>s.getAll())).reverse());
  try{projectRows=await listProjectRows(db);}catch{}
