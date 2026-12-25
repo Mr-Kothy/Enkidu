@@ -11,7 +11,12 @@ export async function todoist(token,params,f=fetch){
 }
 export const listRemoteProjects=async(token,f)=>(await todoist(token,{sync_token:'*',resource_types:JSON.stringify(['projects'])},f)).projects.filter(p=>!p.is_deleted&&!p.is_archived);
 async function all(client,table,cols,user,order){const out=[];for(let s=0;;s+=500){const b=chk(await client.from(table).select(cols).eq('user_id',user.id).order(order).range(s,s+499));out.push(...b);if(b.length<500)return out;}}
-async function up(client,table,rows,onConflict){for(let i=0;i<rows.length;i+=100)chk(await client.from(table).upsert(rows.slice(i,i+100),{onConflict}));}
+async function up(client,table,rows,onConflict){
+ const ks=onConflict.split(','),m=new Map();
+ for(const r of rows)m.set(ks.map(k=>String(r[k])).join('\u0001'),r);
+ const list=[...m.values()];
+ for(let i=0;i<list.length;i+=100)chk(await client.from(table).upsert(list.slice(i,i+100),{onConflict}));
+}
 const toLocal=r=>({id:r.id,title:r.title,day:r.scheduled_day||'',project:r.project||'',section:r.section||'',recurrence:r.recurrence||'',position:r.position??0,bodyMarkdown:r.body_markdown||'',done:!!r.done,tags:r.tags??[],priority:r.priority??4,parentId:r.parent_id??null});
 const toRow=(t,user)=>({id:t.id,user_id:user.id,title:t.title,scheduled_day:t.day||null,project:t.project||'',section:t.section||'',recurrence:t.recurrence||'',position:t.position??0,body_markdown:t.bodyMarkdown||'',done:!!t.done,tags:t.tags??[],priority:t.priority??4,parent_id:t.parentId??null});
 async function loadLocal(client,user){
