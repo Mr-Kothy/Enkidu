@@ -30,14 +30,13 @@ if(settings&&closeRow){
  };
  const persist=async()=>{
   const token=getToken(),all=$('[data-all]').checked,live=$('[data-live]').checked,selected=list.hidden&&cfg.selected?cfg.selected:selectedNow();
-  const changed=JSON.stringify([...selected].sort())!==JSON.stringify([...(cfg.selected||[])].sort())||token!==(cfg.token||'')||all!==(cfg.all!==false);
   cfg={...cfg,token,selected,all,live};
-  if(changed||(cfg.v||0)<V)cfg.syncToken='';
+  cfg.syncToken='';
   await saveCfg(c,cfg);
  };
  const render=s=>{
   result.replaceChildren();const ul=el('ul');
-  const rows=[['Nové projekty',s.projectsNew],['Nové sekce',s.sectionsNew],['Spárované existující úkoly',s.matched],['Úkoly do Todoistu',s.toTodoist],['Úkoly z Todoistu',s.fromTodoist],['Změněno v Enkidu',s.updatedLocal],['Změněno v Todoistu',s.updatedRemote],['Smazáno v Enkidu',s.deletedLocal],['Smazáno v Todoistu',s.deletedRemote],['Konflikty (vyhrává Todoist)',s.conflicts]];
+  const rows=[['Nové projekty',s.projectsNew],['Nové sekce',s.sectionsNew],['Spárované existující úkoly',s.matched],['Úkoly do Todoistu',s.toTodoist],['Úkoly z Todoistu',s.fromTodoist],['Změněno v Enkidu',s.updatedLocal],['Změněno v Todoistu',s.updatedRemote],['Smazáno v Enkidu',s.deletedLocal],['Smazáno v Todoistu',s.deletedRemote],['Smazáno duplicitních sekcí v Todoistu',s.dupSections||0],['Konflikty (vyhrává Todoist)',s.conflicts]];
   for(const [a,b] of rows)ul.append(el('li',a+': '+b));
   result.append(ul);
   for(const w of [...s.warnings,...s.errors])result.append(el('p',w));
