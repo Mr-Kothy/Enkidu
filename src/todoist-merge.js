@@ -96,6 +96,10 @@ export function plan({local,links,remote,selected}){
  const addSec=(p,n)=>{if(!n)return;localSec.set(lc(p)+SEP+lc(n),{project:p,name:n});};
  for(const s of local.sections||[])addSec(s.project||'',s.name);
  for(const t of local.tasks||[])addSec(t.project||'',t.section);
+ if(remote.full_sync===true){
+  const live=new Set((remote.sections||[]).filter(s=>!s.is_deleted&&!s.is_archived).map(s=>s.id));
+  for(const [k,l] of [...ls])if(!live.has(l.todoist_id)){ls.delete(k);secById.delete(l.todoist_id);}
+ }
  const linkedS=new Set(ls.keys());
  const secGroups=new Map(),itemCount=new Map(),dupSec=new Set();
  for(const r of remote.items||[])if(r.section_id&&!r.is_deleted&&!r.checked)itemCount.set(r.section_id,(itemCount.get(r.section_id)||0)+1);
