@@ -102,12 +102,17 @@ export function plan({local,links,remote,selected}){
  for(const s of remote.sections||[]){if(s.is_deleted||s.is_archived)continue;const k=s.project_id+SEP+lc(s.name);if(!secGroups.has(k))secGroups.set(k,[]);secGroups.get(k).push(s);}
  for(const g of secGroups.values()){
   if(g.length<2)continue;
-  g.sort((a,b)=>(secById.has(b.id)?1:0)-(secById.has(a.id)?1:0)||(itemCount.get(b.id)||0)-(itemCount.get(a.id)||0));
+  g.sort((a,b)=>(itemCount.get(b.id)||0)-(itemCount.get(a.id)||0)||(secById.has(b.id)?1:0)-(secById.has(a.id)?1:0));
+  const keep=g[0],pr=projById.get(keep.project_id);
   for(const d of g.slice(1)){
    dupSec.add(d.id);
-   if(secById.has(d.id))continue;
+   if(pr!==undefined&&inSel(pr)){
+    const was=secById.has(d.id),info=secById.get(d.id)||{project:pr,name:keep.name};
+    secById.set(d.id,info);
+    if(was&&!secById.has(keep.id)){secById.set(keep.id,info);out.sections.link.push({project:info.project,name:info.name,todoistId:keep.id});linkedS.add(sectionKey(info.project,info.name));}
+   }
    if(remote.full_sync===true&&!itemCount.get(d.id))out.sections.dupRemote.push({todoistId:d.id,name:d.name});
-   else if(itemCount.get(d.id))out.warnings.push('V Todoistu je duplicitní sekce „'+d.name+'“ s úkoly – sluč ji ručně.');
+   else if(itemCount.get(d.id))out.warnings.push('V Todoistu je duplicitní sekce „'+d.name+'“ s úkoly – přesuň úkoly do jedné sekce a druhá se při další synchronizaci smaže.');
   }
  }
  (remote.sections||[]).forEach((s,idx)=>{
@@ -175,6 +180,7 @@ export function plan({local,links,remote,selected}){
  out.tasks.createLocal=depthSort(out.tasks.createLocal.sort((a,b)=>a.order-b.order),x=>x.todoistId,x=>x.item.parent_id||null);
  out.tasks.createRemote=depthSort(out.tasks.createRemote,x=>String(x.localId),x=>x.norm.place.parent&&String(x.norm.place.parent).startsWith('local:')?x.norm.place.parent.slice(6):null);
  out.maps.projRemote=new Map([...projById].map(([id,name])=>[name,id]));
- out.maps.secRemote=new Map([...secById].map(([id,s])=>[sectionKey(s.project,s.name),id]));
+ out.maps.secRemote=new Map();
+ for(const [id,s] of secById){const k=sectionKey(s.project,s.name);if(!out.maps.secRemote.has(k)||!dupSec.has(id))out.maps.secRemote.set(k,id);}
  return out;
 }
