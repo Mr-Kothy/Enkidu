@@ -34,3 +34,14 @@ html body .enkidu-layout{align-content:start;grid-template-rows:auto minmax(0,1f
 html body .enkidu-layout>main{align-self:start}
 html body .enkidu-layout>main:not(.cal-full):not(.notes-full){align-content:start}
 }
+html body .nt-top input{display:none!important}
+html body .nt-top{justify-content:flex-end}
+html body .cal-full .cal-title,html body .cal-full .cal-nav [data-today],html body .cal-full .cal-seg{display:none!important}
+html body:not([data-calendar=open]) .tb-view{display:none}
+html body .tb-date{cursor:pointer}
+html body .ds-list{--more-bg:var(--card)}
+html body #tasks .task{padding-inline-end:0}
+html body #tasks .task>.more-btn{inset-inline-end:.1rem;top:auto;bottom:.45rem;width:1.5rem;height:1.5rem;background:var(--more-bg,var(--bg))}
+html body #tasks .task:hover>.more-btn,html body #tasks .task>.more-btn:focus-visible{opacity:1}
+html body #tasks .task:hover .meta .proj .ic{visibility:hidden}
+@media(hover:none){html body #tasks .task>.more-btn{opacity:.85}html body #tasks .task .meta .proj .ic{visibility:hidden}}
