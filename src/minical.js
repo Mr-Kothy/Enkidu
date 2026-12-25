@@ -71,31 +71,22 @@ const announce=()=>{
  const key=open?K(new Date(view.getFullYear(),view.getMonth(),1)):K(monday(view));
  document.dispatchEvent(new CustomEvent('enkidu:minical-view',{detail:{key,open}}));
 };
-async function gotoCalendar(key){
- const calTab=[...nav.children].find(c=>c.matches?.('button')&&c.querySelector('.name')?.textContent==='Kalend\u00e1\u0159');
- if(document.body.dataset.calendar!=='open')calTab?.click();
- await new Promise(r=>setTimeout(r,60));
- const pane=document.querySelector('main.cal-full');if(!pane||pane.hidden)return;
- const mode=pane.querySelector('.cal-body')?.dataset.mode||'month';
- if(mode==='month'){const c=pane.querySelector('.cal-cell[data-day="'+key+'"]');if(c){c.click();c.scrollIntoView({block:'center'});}return;}
- const days=()=>[...pane.querySelectorAll('.wk-dh')].map(b=>b.dataset.day);
- let ds=days();
- if(ds.length&&!ds.includes(key)){
-  const step=mode==='day'?1:7,diff=Math.round((P(key)-P(ds[0]))/86400000),k=Math.floor(diff/step),btn=pane.querySelector('.cal-nav [data-shift="'+(k<0?-1:1)+'"]');
-  for(let i=0;i<Math.min(Math.abs(k),400)&&btn;i++)btn.click();
-  await new Promise(r=>setTimeout(r,30));
- }
- pane.querySelector('.wk-dh[data-day="'+key+'"]')?.click();
-}
-function pick(key){
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function openTab(n){const b=[...nav.children].find(c=>c.matches?.('button')&&c.querySelector('.name')?.textContent===n);b?.click();await wait(160);}
+const closeDrawer=()=>{if(matchMedia('(max-width:700px)').matches)document.querySelector('.drawer-backdrop')?.click();};
+async function pick(key){
  sel=key;const d=P(key);
  if(open&&(d.getMonth()!==view.getMonth()||d.getFullYear()!==view.getFullYear()))view=d;else if(!open)view=d;
  render();
- const ev=new CustomEvent('enkidu:minical-pick',{detail:{key},cancelable:true});
- const handled=!document.dispatchEvent(ev);
- const mobile=matchMedia('(max-width:700px)').matches;
- if(!handled)gotoCalendar(key);
- else if(mobile)document.querySelector('.drawer-backdrop')?.click();
+ const mk=()=>new CustomEvent('enkidu:minical-pick',{detail:{key},cancelable:true});
+ if(!document.dispatchEvent(mk())){closeDrawer();return;}
+ await openTab('Dashboard');
+ document.dispatchEvent(mk());closeDrawer();
+}
+async function goToday(){
+ sel=K(new Date());view=new Date();render();
+ if(document.body.dataset.calendar!=='open')await openTab('Kalend\u00e1\u0159');
+ document.dispatchEvent(new CustomEvent('enkidu:cal-goto',{detail:{key:sel}}));closeDrawer();
 }
 window.addEventListener('click',e=>{
  const b=e.target.closest?.('.mc button');if(!b||!mc.contains(b))return;
@@ -104,7 +95,7 @@ window.addEventListener('click',e=>{
  if(act==='toggle'){
   open=!open;persist();view=P(sel);
   render();announce();
- }else if(act==='today'){sel=K(new Date());view=new Date();pick(sel);}
+ }else if(act==='today')goToday();
  else if(act==='prev'||act==='next'){
   const s=act==='prev'?-1:1;
   view=open?new Date(view.getFullYear(),view.getMonth()+s,1):addD(view,7*s);render();announce();
