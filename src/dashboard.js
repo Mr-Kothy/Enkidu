@@ -36,7 +36,7 @@ main.dash-full button.ds-ck[data-state=part]{background:conic-gradient(var(--hc)
 .ds-note{display:block;width:100%;text-align:start;border:0;background:transparent;padding:.4rem .2rem;border-radius:var(--r);color:var(--ink)}.ds-note:hover{background:var(--side)}.ds-note b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ds-note small{color:var(--muted)}
 .ds-jr{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);margin:.1rem 0 .6rem;max-height:9rem;overflow:hidden}
 main.dash-full button.ds-btn{background:var(--accent);color:var(--bg);border:0;padding:.4rem .9rem}main.dash-full button.ds-btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)!important}
-.wx-main{display:flex;align-items:center;gap:.8rem}.wx-big{font-size:2.4rem;line-height:1}.wx-t{font-size:1.5rem;font-weight:650}.wx-t small{font-size:.95rem;color:var(--muted);font-weight:500}.wx-d{color:var(--muted);font-size:.9rem}
+.wx-main{display:flex;align-items:center;gap:.8rem}.wx-big{line-height:0}.wx-big .wx-ic{width:2.8rem;height:2.8rem;stroke-width:1.4}.wx-ic{width:1.1rem;height:1.1rem;stroke-width:1.8}.wx-i{display:inline-flex;align-items:center;gap:.4rem}.wx-gps{display:inline-flex;align-items:center;justify-content:center}.ds-loc{display:inline-flex;align-items:center;gap:.35rem}.wx-h .wx-ic{display:block;margin:.2rem auto;width:1.25rem;height:1.25rem}.wx-t{font-size:1.5rem;font-weight:650}.wx-t small{font-size:.95rem;color:var(--muted);font-weight:500}.wx-d{color:var(--muted);font-size:.9rem}
 .wx-now{margin:.4rem 0 .1rem;font-size:.9rem}.wx-f{display:flex;flex-wrap:wrap;gap:.2rem 1rem;color:var(--muted);font-size:.85rem;margin:.4rem 0}
 .wx-h{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.2rem;margin-top:.5rem;text-align:center;font-size:.78rem}.wx-h div{padding:.25rem 0;border-radius:var(--r);background:var(--side)}.wx-h b{display:block;font-weight:600;font-size:.95rem}.wx-h span{color:var(--muted)}
 .wx-form{display:grid;gap:.4rem}.wx-form .row{display:flex;gap:.4rem}.wx-form input{flex:1;min-width:0}.wx-res{display:grid;gap:.15rem}.wx-res button{text-align:start;border:0;background:transparent;padding:.35rem .5rem;border-radius:var(--r);color:var(--ink)}.wx-res button:hover{background:var(--side)}`;
@@ -217,7 +217,7 @@ function todoRow(task,depth,cx){
  if(depth===0&&task.parentId&&cx.names.has(task.parentId))meta.append(chip('sub',cx.names.get(task.parentId),'subtask'));
  const tagsBox=el('div','tags');
  for(const tag of task.tags||[]){const nm=String(tag).replace(/^@/,''),tc=chip('tag',nm,'tag'),col=getColor('t',nm);if(col)tc.style.color=col;tagsBox.append(tc);}
- if(task.project){const path=pathOf(task.project),pc=el('span','proj',path),col=getColor('p',task.project);pc.title=path;pc.append(iconNode(iconFor(task.project)));if(col)pc.style.color=col;meta.append(pc);}
+ if(task.project){const path=pathOf(task.project),pc=el('span','proj',path),col=getColor('p',task.project);pc.title=path;pc.append(iconNode(iconFor(task.project)));if(col)pc.style.setProperty('--pc',col);meta.append(pc);}
  box.onchange=async()=>{
   box.disabled=true;
   try{
@@ -321,8 +321,36 @@ function secJournal(){
  }
  return c;
 }
-const WC={0:['☀️','Jasno'],1:['🌤️','Převážně jasno'],2:['⛅','Polojasno'],3:['☁️','Zataženo'],45:['🌫️','Mlha'],48:['🌫️','Namrzající mlha'],51:['🌦️','Slabé mrholení'],53:['🌦️','Mrholení'],55:['🌧️','Silné mrholení'],56:['🌧️','Mrznoucí mrholení'],57:['🌧️','Mrznoucí mrholení'],61:['🌧️','Slabý déšť'],63:['🌧️','Déšť'],65:['🌧️','Silný déšť'],66:['🌧️','Mrznoucí déšť'],67:['🌧️','Mrznoucí déšť'],71:['🌨️','Slabé sněžení'],73:['🌨️','Sněžení'],75:['❄️','Silné sněžení'],77:['🌨️','Sněhové krupky'],80:['🌦️','Přeháňky'],81:['🌧️','Přeháňky'],82:['⛈️','Silné přeháňky'],85:['🌨️','Sněhové přeháňky'],86:['🌨️','Silné sněhové přeháňky'],95:['⛈️','Bouřka'],96:['⛈️','Bouřka s kroupami'],99:['⛈️','Bouřka s kroupami']};
-const wcode=c=>WC[c]||['❔','Neznámé'];
+const NS='http://www.w3.org/2000/svg';
+const CLOUD='M6.5 19a4.5 4.5 0 0 1-.6-8.96 6 6 0 0 1 11.6 1.46A3.75 3.75 0 0 1 17 19H6.5z',CLOUD_UP='M6.5 15a4.5 4.5 0 0 1-.6-8.96 6 6 0 0 1 11.6 1.46A3.75 3.75 0 0 1 17 15H6.5z';
+const SUNR='M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4';
+const ICONS={
+ sun:[[12,12,4],SUNR],
+ partly:[[8,8,2.5],'M8 2v1.5M2.5 8H4M3.9 3.9l1 1M12.1 3.9l-1 1','M8.5 20a3.5 3.5 0 0 1-.4-6.98 5 5 0 0 1 9.7 1.2A3.1 3.1 0 0 1 17 20H8.5z'],
+ cloud:[CLOUD],
+ fog:['M4 8h16M6 12h12M4 16h16M8 20h8'],
+ rain:[CLOUD_UP,'M8 18l-1 3M12 18l-1 3M16 18l-1 3'],
+ snow:[CLOUD_UP,'M8 18h.01M12 18h.01M16 18h.01M10 21h.01M14 21h.01'],
+ bolt:[CLOUD_UP,'M12 14l-2 3h3l-2 3.5'],
+ drop:['M12 3s6 6.2 6 10.5a6 6 0 0 1-12 0C6 9.2 12 3 12 3z'],
+ wind:['M3 9h11a3 3 0 1 0-3-3M3 15h15a3 3 0 1 1-3 3M3 12h8'],
+ sunrise:['M3 18h18M7 18a5 5 0 0 1 10 0M12 10V4M9 7l3-3 3 3'],
+ sunset:['M3 18h18M7 18a5 5 0 0 1 10 0M12 4v6M9 7l3 3 3-3'],
+ pin:['M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z',[12,10,2.5]],
+ unknown:[CLOUD]
+};
+function wxSvg(k){
+ const s=document.createElementNS(NS,'svg');s.setAttribute('class','ic wx-ic');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');s.setAttribute('aria-hidden','true');
+ for(const p of ICONS[k]||ICONS.unknown){
+  if(Array.isArray(p)){const c=document.createElementNS(NS,'circle');c.setAttribute('cx',p[0]);c.setAttribute('cy',p[1]);c.setAttribute('r',p[2]);s.append(c);}
+  else{const e=document.createElementNS(NS,'path');e.setAttribute('d',p);s.append(e);}
+ }
+ return s;
+}
+const wxKind=c=>c===0?'sun':c<=2?'partly':c===3?'cloud':c===45||c===48?'fog':(c>=51&&c<=67)||(c>=80&&c<=82)?'rain':(c>=71&&c<=77)||c===85||c===86?'snow':c>=95?'bolt':'unknown';
+const WT={0:'Jasno',1:'Převážně jasno',2:'Polojasno',3:'Zataženo',45:'Mlha',48:'Namrzající mlha',51:'Slabé mrholení',53:'Mrholení',55:'Silné mrholení',56:'Mrznoucí mrholení',57:'Mrznoucí mrholení',61:'Slabý déšť',63:'Déšť',65:'Silný déšť',66:'Mrznoucí déšť',67:'Mrznoucí déšť',71:'Slabé sněžení',73:'Sněžení',75:'Silné sněžení',77:'Sněhové krupky',80:'Přeháňky',81:'Přeháňky',82:'Silné přeháňky',85:'Sněhové přeháňky',86:'Silné sněhové přeháňky',95:'Bouřka',96:'Bouřka s kroupami',99:'Bouřka s kroupami'};
+const wcode=c=>[wxKind(c),WT[c]||'Neznámé'];
+const withIcon=(k,text,cls)=>{const e=el('span',cls||'wx-i');e.append(wxSvg(k),document.createTextNode(text));return e;};
 const LKEY='enkidu-weather',DEFLOC={name:'Praha',lat:50.0755,lon:14.4378};
 const getLoc=()=>{const v=jget(LKEY,null);return v&&Number.isFinite(v.lat)&&Number.isFinite(v.lon)&&v.name?v:DEFLOC;};
 const wxCache=new Map();
@@ -341,21 +369,22 @@ async function loadWx(l){
 function fillWx(body,d){
  const i=d.daily?.time?.indexOf(sel)??-1;
  if(i<0){body.replaceChildren(el('p','ds-empty','Pro tento den není předpověď k dispozici.'));return;}
- const D=d.daily,[em,tx]=wcode(D.weather_code[i]),r0=x=>Math.round(x);
- const main_=el('div','wx-main'),t=el('div','wx-t');t.append(r0(D.temperature_2m_max[i])+'°',el('small','',' / '+r0(D.temperature_2m_min[i])+'°'));
- const tb=el('div');tb.append(t,el('div','wx-d',tx));main_.append(el('div','wx-big',em),tb);body.replaceChildren(main_);
- if(sel===K(new Date())&&d.current){const [ce]=wcode(d.current.weather_code);body.append(el('p','wx-now',ce+' Teď '+r0(d.current.temperature_2m)+' °C, pocitově '+r0(d.current.apparent_temperature)+' °C'));}
+ const D=d.daily,[kd,tx]=wcode(D.weather_code[i]),r0=x=>Math.round(x);
+ const main_=el('div','wx-main'),t=el('div','wx-t'),big=el('div','wx-big');big.append(wxSvg(kd));
+ t.append(r0(D.temperature_2m_max[i])+'°',el('small','',' / '+r0(D.temperature_2m_min[i])+'°'));
+ const tb=el('div');tb.append(t,el('div','wx-d',tx));main_.append(big,tb);body.replaceChildren(main_);
+ if(sel===K(new Date())&&d.current){const [ck]=wcode(d.current.weather_code),p=el('p','wx-now');p.append(withIcon(ck,'Teď '+r0(d.current.temperature_2m)+' °C, pocitově '+r0(d.current.apparent_temperature)+' °C'));body.append(p);}
  const f=el('div','wx-f'),pp=D.precipitation_probability_max?.[i],ps=D.precipitation_sum?.[i];
- f.append(el('span','','💧 '+(pp==null?'–':pp+' %')+(ps==null?'':' · '+ps.toFixed(1).replace('.',',')+' mm')),el('span','','💨 '+r0(D.wind_speed_10m_max[i])+' km/h'),el('span','','🌅 '+String(D.sunrise[i]).slice(11,16)),el('span','','🌇 '+String(D.sunset[i]).slice(11,16)));
+ f.append(withIcon('drop',(pp==null?'–':pp+' %')+(ps==null?'':' · '+ps.toFixed(1).replace('.',',')+' mm')),withIcon('wind',r0(D.wind_speed_10m_max[i])+' km/h'),withIcon('sunrise',String(D.sunrise[i]).slice(11,16)),withIcon('sunset',String(D.sunset[i]).slice(11,16)));
  body.append(f);
  const hh=el('div','wx-h');
- for(let h=0;h<24;h+=3){const j=d.hourly.time.indexOf(sel+'T'+pad(h)+':00');if(j<0)continue;const x=el('div');x.append(el('span','',pad(h)),el('b','',r0(d.hourly.temperature_2m[j])+'°'),document.createTextNode(wcode(d.hourly.weather_code[j])[0]));hh.append(x);}
+ for(let h=0;h<24;h+=3){const j=d.hourly.time.indexOf(sel+'T'+pad(h)+':00');if(j<0)continue;const x=el('div');x.append(el('span','',pad(h)),wxSvg(wxKind(d.hourly.weather_code[j])),el('b','',r0(d.hourly.temperature_2m[j])+'°'));hh.append(x);}
  if(hh.childNodes.length)body.append(hh);
 }
 function wxPicker(body){
  const f=el('form','wx-form'),row=el('div','row'),inp=el('input');inp.type='search';inp.placeholder='Město';inp.setAttribute('aria-label','Město');
  const go=el('button','','Hledat');go.type='submit';row.append(inp,go);
- const gps=el('button','','📍 Použít moji polohu');gps.type='button';
+ const gps=el('button','wx-gps');gps.append(withIcon('pin','Použít moji polohu'));gps.type='button';
  const back=el('button','','Zrušit');back.type='button';back.onclick=()=>render();
  const res=el('div','wx-res'),msg=el('p','ds-empty');
  f.append(row,gps,res,msg,back);body.replaceChildren(f);inp.focus();
@@ -375,8 +404,9 @@ function wxPicker(body){
  };
 }
 function secWeather(){
- const loc=getLoc(),c=card('weather','Počasí',null,'',' 🌤️'.trim()),h=c.firstChild,old=h.querySelector(':scope>span:last-child');
- const rb=el('button','ds-loc','📍 '+loc.name);rb.type='button';rb.title='Změnit místo';h.replaceChild(rb,old);
+ const loc=getLoc(),c=card('weather','Počasí','calendar',''),h=c.firstChild;
+ h.replaceChild(wxSvg('partly'),h.firstChild);
+ const rb=el('button','ds-loc');rb.append(wxSvg('pin'),document.createTextNode(loc.name));rb.type='button';rb.title='Změnit místo';h.replaceChild(rb,h.querySelector(':scope>span:last-child'));
  const body=el('div','ds-wx');c.append(body);
  rb.onclick=()=>wxPicker(body);
  const hit=peek(loc);

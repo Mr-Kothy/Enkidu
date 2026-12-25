@@ -15,9 +15,10 @@ html body .count,html body .enkidu-layout nav .count,html body #tasks .section-h
 html body #tasks .meta .tag,html body #tasks .tags .tag{color:var(--faint)!important}
 html body #tasks .meta .due[data-state=overdue]{color:var(--danger)}
 html body #tasks .meta .due[data-state=today]{color:var(--ink)}
-html body .enkidu-layout nav .ico,html body .enkidu-layout nav>button.cal-tab .ico{color:var(--muted)!important}
-html body .enkidu-layout nav button[aria-current] .ico{color:inherit!important}
-html body h1 .title-icon:not([aria-pressed=true]){color:var(--muted)!important}
+html body .enkidu-layout nav>button .ico{color:var(--muted)!important}
+html body .enkidu-layout nav>button[aria-current] .ico{color:inherit!important}
+html body #tasks .meta .proj,html body .ds-list .meta .proj{color:var(--faint)!important}
+html body .meta .proj .ic{color:var(--pc,currentColor)}
 html body .sum-search,html body .nav-rail,html body .rail-btn,html body .cal-full .cal-bar .cal-search,html body .enkidu-layout nav>button.nav-search{display:none!important}
 html body .emo{filter:grayscale(1);opacity:.9}
 html body .sel-native{display:none!important}
