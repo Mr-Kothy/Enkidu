@@ -1,5 +1,6 @@
 import {getNotes,setNotes,getJournal,setJournal,getColor} from './prefs.js';
 import {iconNode} from './icons.js';
+import {pickMenu} from './proj.js';
 const body=document.body,nav=document.querySelector('.enkidu-layout nav');
 const TAGRE=/(^|\s)#([\p{L}\p{N}_][\p{L}\p{N}_\/-]*)/gu;
 const tagsOf=b=>{const out=new Set();let code=false;for(const l of String(b||'').split('\n')){if(/^```/.test(l)){code=!code;continue;}if(code)continue;for(const m of l.matchAll(TAGRE))out.add(m[2]);}return [...out];};
@@ -10,8 +11,12 @@ const CSS=`.nt-pills{display:flex;flex-wrap:wrap;gap:.25rem;margin:.2rem 0 .1rem
 .nt-tags:not(:has(.nt-chip[data-keep])){display:none}
 nav [data-nf]{background:color-mix(in srgb,var(--accent) 26%,transparent)!important;border-radius:var(--r);font-weight:650;box-shadow:inset 3px 0 0 var(--accent)}
 .nt-edit{position:relative}
-.nt-fmt{display:none;position:absolute;top:.7rem;left:50%;transform:translateX(-50%);z-index:7;flex-wrap:wrap;align-items:center;justify-content:center;gap:.2rem;padding:.3rem .5rem;max-width:calc(100% - 1.5rem);background:var(--card);border:1px solid var(--line);border-radius:.9rem;box-shadow:0 8px 28px rgb(0 0 0/.25)}
-body[data-ntfmt] .nt-fmt{display:flex}
+.nt-fmt{display:flex;position:absolute;bottom:3rem;top:auto;left:50%;z-index:7;flex-wrap:wrap;align-items:center;justify-content:center;gap:.2rem;padding:.3rem .5rem;max-width:calc(100% - 1.5rem);background:var(--card);border:1px solid var(--line);border-radius:.9rem;box-shadow:0 8px 28px rgb(0 0 0/.25);opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,16px) scale(.97);transition:opacity .18s ease,transform .24s cubic-bezier(.2,.8,.2,1),visibility 0s linear .24s}
+body[data-ntfmt] .nt-fmt{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,0) scale(1);transition-delay:0s}
+html[data-motion=reduce] .nt-fmt{transition:none}
+@media(prefers-reduced-motion:reduce){.nt-fmt{transition:none}}
+.nt-edit>.nt-bar{display:none}
+@media(max-width:700px){.nt-edit>.nt-bar{display:flex;padding:.3rem .5rem}.nt-edit>.nt-bar>:not(.nt-back){display:none!important}}
 .nt-fmt button{min-width:2rem;height:2rem;padding:0 .4rem;border:0;background:transparent;border-radius:var(--r);color:var(--muted);display:inline-grid;place-items:center;font-weight:700}
 .nt-fmt button:hover{background:var(--side);color:var(--ink)}
 .nt-fmt .ic{width:1.1rem;height:1.1rem}
@@ -101,6 +106,7 @@ function openCtx(btn,x,y){
  }else{
   item(n.p?'Odebrat z obl\u00edben\u00fdch':'P\u0159idat do obl\u00edben\u00fdch','star',()=>{n.p=n.p?0:1;n.u=Date.now();commit(n.p?'P\u0159id\u00e1no do obl\u00edben\u00fdch.':'Odebr\u00e1no z obl\u00edben\u00fdch.');});
   item('Zkop\u00edrovat jako Markdown','copy',async()=>{await navigator.clipboard?.writeText(n.b||'');say('Markdown zkop\u00edrov\u00e1n.');});
+  item('P\u0159esunout do projektu\u2026','folder',()=>{pickMenu(btn,n.pr||'',v=>{n.pr=v;n.u=Date.now();commit(v?'P\u0159esunuto do projektu '+v+'.':'P\u0159esunuto do Inboxu.');});});
   item('P\u0159esunout do ko\u0161e','trash',()=>{n.d=1;n.u=Date.now();commit('P\u0159esunuto do ko\u0161e.');},true);
  }
  m.style.left='0px';m.style.top='0px';document.body.append(m);
