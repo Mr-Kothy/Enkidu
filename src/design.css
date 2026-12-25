@@ -48,3 +48,14 @@ html body #tasks .task:hover .meta .proj .ic{visibility:hidden}
 html body .cal-full .cal-bar{display:none!important}
 html body .fab{background:var(--accent);color:var(--bg);box-shadow:0 6px 18px rgb(0 0 0/.28)}
 html body .nt-top,html body main.habits-full button.hb-round,html body #open-add{display:none!important}
+html:root{--tb:3.6rem}
+html body .tb{gap:.5rem;padding:0 .8rem}
+html body .tb .tb-cats{gap:.35rem}
+html body .tb button.tb-cat{position:relative;width:2.8rem;height:2.8rem;padding:0;justify-content:center;border-radius:.9rem;color:var(--muted)}
+html body .tb button.tb-cat span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+html body .tb button.tb-cat .ic{width:1.5rem;height:1.5rem;stroke-width:1.9}
+html body .tb button.tb-cat:hover{background:var(--side);color:var(--ink)}
+html body .tb button.tb-cat[aria-current=page]{background:var(--accent);color:var(--bg);box-shadow:0 4px 14px color-mix(in srgb,var(--accent) 38%,transparent)}
+html body .tb .tb-ic{width:2.6rem;height:2.6rem}
+html body .tb .tb-ic .ic{width:1.35rem;height:1.35rem}
+@media(max-width:700px){html:root{--tb:3.3rem}html body .tb button.tb-cat{width:2.6rem;height:2.6rem}html body .tb button.tb-cat .ic{width:1.4rem;height:1.4rem}}
