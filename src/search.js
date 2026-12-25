@@ -75,7 +75,7 @@ function collect(){
  const jr=Object.entries(getJournal()).filter(([,n])=>!n.d&&hit(n.b)).sort((a,b)=>b[0].localeCompare(a[0]));
  g.push({id:'journal',title:'Den\u00edk',icon:'pencil',items:jr.map(([k,n])=>({title:/^\d{4}-\d{2}-\d{2}$/.test(k)?fmtDay(k):k,sub:snippet(n.b),go:()=>openJournal(k)}))});
  const hb=Object.values(getHabits()).filter(h=>hit(h.n));
- g.push({id:'habits',title:'N\u00e1vyky',icon:'repeat',items:hb.map(h=>({title:h.e+' '+h.n,sub:(h.a?'archivov\u00e1no':'')+(h.t>1?(h.a?' \u00b7 ':'')+h.t+'\u00d7 denn\u011b':''),go:()=>openHabit(h.n)}))});
+ g.push({id:'habits',title:'N\u00e1vyky',icon:'repeat',items:hb.map(h=>({title:h.n,sub:(h.a?'archivov\u00e1no':'')+(h.t>1?(h.a?' \u00b7 ':'')+h.t+'\u00d7 denn\u011b':''),go:()=>openHabit(h.n)}))});
  return g.filter(x=>x.items.length);
 }
 function render(){
