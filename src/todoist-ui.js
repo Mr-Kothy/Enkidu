@@ -89,9 +89,9 @@ async function liveRun(quick){
  try{
   const c=await cloud();if(!c)return;
   const cfg=await loadCfg(c);
-  if(cfg.live===false||(cfg.v||0)<V||!cfg.initialized||!cfg.token)return;
+  if(cfg.live===false||(cfg.v||0)<V||!cfg.initialized||!cfg.token){logRun({skip:'live off / not initialized',live:cfg.live,v:cfg.v,init:!!cfg.initialized});return;}
   const s=await sync(c,cfg,'apply',{quick});
-  logRun({q:quick?1:0,ch:s.changed,u:[s.toTodoist,s.fromTodoist,s.updatedLocal,s.updatedRemote,s.deletedLocal,s.deletedRemote],err:s.errors.length});
+  logRun({q:quick?1:0,ch:s.changed,u:[s.toTodoist,s.fromTodoist,s.updatedLocal,s.updatedRemote,s.deletedLocal,s.deletedRemote],e:s.errors.slice(0,3),w:s.warnings.slice(0,2)});
   if(s.changed)await reloadApp();
  }catch(e){live.errUntil=Date.now()+300000;logRun({err:String(e&&e.message||e)});}finally{busy=false;syncing=false;live.last=Date.now();}
 }
