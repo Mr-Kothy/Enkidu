@@ -5,6 +5,7 @@ import './todo-ui.js';
 import './pdash.js';
 import './wk-fit.js';
 import './cal-qy.js';
+import './cal-polish.js';
 import './dash-ui.js';
 import './dash-head.js';
 import './dash-stable.js';
