@@ -51,7 +51,7 @@ const depthSort=(rows,id,parent)=>{
  return [...rows].sort((a,b)=>d(a)-d(b));
 };
 export function plan({local,links,remote,selected}){
- const out={projects:{createRemote:[],createLocal:[],link:[],renameLocal:[],renameRemote:[]},sections:{createRemote:[],createLocal:[],link:[]},tasks:{createRemote:[],createLocal:[],updateLocal:[],updateRemote:[],touch:[],deleteLocal:[],deleteRemote:[],dropLink:[]},conflicts:0,warnings:[],skipped:0,autoLinked:0,maps:{}};
+ const out={projects:{createRemote:[],createLocal:[],link:[],renameLocal:[],renameRemote:[]},sections:{createRemote:[],createLocal:[],link:[],dupRemote:[]},tasks:{createRemote:[],createLocal:[],updateLocal:[],updateRemote:[],touch:[],deleteLocal:[],deleteRemote:[],dropLink:[]},conflicts:0,warnings:[],skipped:0,autoLinked:0,maps:{}};
  const sel=selected==='*'?null:new Set([...selected].map(lc)),inSel=n=>sel===null||sel.has(lc(n));
  const slots=local.slots||{};
  const lp=new Map(),rp=new Map(),ls=new Map(),tl=new Map(),tr=new Map(),projById=new Map(),secById=new Map();
@@ -97,8 +97,21 @@ export function plan({local,links,remote,selected}){
  for(const s of local.sections||[])addSec(s.project||'',s.name);
  for(const t of local.tasks||[])addSec(t.project||'',t.section);
  const linkedS=new Set(ls.keys());
+ const secGroups=new Map(),itemCount=new Map(),dupSec=new Set();
+ for(const r of remote.items||[])if(r.section_id&&!r.is_deleted&&!r.checked)itemCount.set(r.section_id,(itemCount.get(r.section_id)||0)+1);
+ for(const s of remote.sections||[]){if(s.is_deleted||s.is_archived)continue;const k=s.project_id+SEP+lc(s.name);if(!secGroups.has(k))secGroups.set(k,[]);secGroups.get(k).push(s);}
+ for(const g of secGroups.values()){
+  if(g.length<2)continue;
+  g.sort((a,b)=>(secById.has(b.id)?1:0)-(secById.has(a.id)?1:0)||(itemCount.get(b.id)||0)-(itemCount.get(a.id)||0));
+  for(const d of g.slice(1)){
+   dupSec.add(d.id);
+   if(secById.has(d.id))continue;
+   if(remote.full_sync===true&&!itemCount.get(d.id))out.sections.dupRemote.push({todoistId:d.id,name:d.name});
+   else if(itemCount.get(d.id))out.warnings.push('V Todoistu je duplicitní sekce „'+d.name+'“ s úkoly – sluč ji ručně.');
+  }
+ }
  (remote.sections||[]).forEach((s,idx)=>{
-  if(s.is_deleted||s.is_archived||secById.has(s.id))return;
+  if(s.is_deleted||s.is_archived||secById.has(s.id)||dupSec.has(s.id))return;
   const pr=projById.get(s.project_id);
   if(pr===undefined||!inSel(pr))return;
   const loc=localSec.get(lc(pr)+SEP+lc(s.name));

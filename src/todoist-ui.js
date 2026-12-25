@@ -14,7 +14,7 @@ async function sync(c,cfg,mode,opts={}){
 }
 if(settings&&closeRow){
  const box=document.createElement('details');
- box.innerHTML='<summary>Synchronizace s Todoistem</summary><p>Obousměrná synchronizace úkolů, sekcí a projektů včetně času, délky, deadlinu a mazání. Token najdeš v Todoistu v Nastavení → Integrace → Vývojář. Ukládá se do tvého účtu v Supabase, nikomu ho neposílej.</p><label>API token<input type=\"password\" autocomplete=\"off\" data-token></label><label><input type=\"checkbox\" data-all checked> Synchronizovat celý Todoist (všechny projekty)</label><label><input type=\"checkbox\" data-live checked> Živá synchronizace (změny se přenášejí do ~minuty)</label><p><button type=\"button\" data-load>Načíst projekty</button></p><div data-projects hidden></div><p data-actions hidden><button type=\"button\" data-save>Uložit nastavení</button> <button type=\"button\" data-preview>Náhled změn</button> <button type=\"button\" data-run>Synchronizovat</button></p><div data-result></div><p role=\"status\"></p>';
+ box.innerHTML='<summary>Synchronizace s Todoistem</summary><p>Obousměrná synchronizace úkolů, sekcí a projektů včetně času, délky, deadlinu a mazání. Token najdeš v Todoistu v Nastavení → Integrace → Vývojář. Ukládá se do tvého účtu v Supabase, nikomu ho neposílej.</p><label>API token<input type=\"password\" autocomplete=\"off\" data-token></label><label><input type=\"checkbox\" data-all checked> Synchronizovat celý Todoist (všechny projekty)</label><label><input type=\"checkbox\" data-live checked> Živá synchronizace (změny se přenášejí do ~minuty)</label><p><button type=\"button\" data-load>Načíst projekty</button></p><div data-projects hidden></div><p data-actions hidden><button type=\"button\" data-save>Uložit nastavení</button> <button type=\"button\" data-preview>Náhled změn</button> <button type=\"button\" data-run>Synchronizovat</button></p><div data-result></div><p role=\"status\"></p><details><summary>Poslední běhy živého syncu</summary><pre data-log></pre></details>';
  settings.insertBefore(box,closeRow);
  const $=s=>box.querySelector(s),status=$('[role=status]'),result=$('[data-result]'),list=$('[data-projects]');
  let c=null,cfg={};
@@ -55,7 +55,7 @@ if(settings&&closeRow){
    showProjects([...new Set(['',...(cfg.selected||[]),...lp.map(p=>p.name)])]);}
  };
  $('[data-all]').onchange=()=>{list.hidden=$('[data-all]').checked||!list.childNodes.length;};
- box.addEventListener('toggle',()=>{if(box.open)act(init);});
+ box.addEventListener('toggle',()=>{if(box.open){act(init);try{$('[data-log]').textContent=JSON.parse(localStorage.getItem('enkidu-todoist-log')||'[]').map(x=>JSON.stringify(x)).join('\n')||'Zatím nic.';}catch{}}});
  $('[data-load]').onclick=()=>act(async()=>{
   await init();if(!c)return;
   const token=getToken();if(!token){say('Zadej token.');return;}
@@ -78,10 +78,12 @@ if(settings&&closeRow){
   if(s.changed)setTimeout(()=>reloadApp(),600);
  });
 }
-const live={timer:0,last:0,wait:0,deep:0};
+const live={timer:0,last:0,wait:0,deep:0,errUntil:0};
+const LOG='enkidu-todoist-log';
+const logRun=e=>{try{const a=JSON.parse(localStorage.getItem(LOG)||'[]');a.push({t:new Date().toISOString().slice(11,19),...e});localStorage.setItem(LOG,JSON.stringify(a.slice(-30)));}catch{}};
 const typing=()=>{const a=document.activeElement;return !!a&&(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable);};
 async function liveRun(quick){
- if(busy||document.hidden)return;
+ if(busy||document.hidden||Date.now()<live.errUntil)return;
  if(typing()){clearTimeout(live.wait);live.wait=setTimeout(()=>liveRun(quick),5000);return;}
  if(Date.now()-live.last<8000)return;
  busy=true;syncing=true;if(!quick)live.deep=Date.now();
@@ -90,8 +92,9 @@ async function liveRun(quick){
   const cfg=await loadCfg(c);
   if(cfg.live===false||(cfg.v||0)<V||!cfg.initialized||!cfg.token)return;
   const s=await sync(c,cfg,'apply',{quick});
+  logRun({q:quick?1:0,ch:s.changed,u:[s.toTodoist,s.fromTodoist,s.updatedLocal,s.updatedRemote,s.deletedLocal,s.deletedRemote],err:s.errors.length});
   if(s.changed)await reloadApp();
- }catch{}finally{busy=false;syncing=false;live.last=Date.now();}
+ }catch(e){live.errUntil=Date.now()+300000;logRun({err:String(e&&e.message||e)});}finally{busy=false;syncing=false;live.last=Date.now();}
 }
 const schedule=ms=>{clearTimeout(live.timer);live.timer=setTimeout(()=>liveRun(false),ms);};
 const f0=window.fetch.bind(window);

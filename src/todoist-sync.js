@@ -81,6 +81,7 @@ export async function runSync({client,user,settings,mode='preview',force=false,q
  const rid=ref=>{if(ref==null)return null;if(String(ref).startsWith('local:')){const id=ref.slice(6);return taskRemote.get(id)||temp.t.get(id)||null;}return ref;};
  for(const x of p.projects.createRemote){const t=crypto.randomUUID();temp.p.set(x.name,t);const a={name:x.name};const par=x.parentName?pid(x.parentName):null;if(par)a.parent_id=par;cmd('project_add',a,t,{kind:'project',name:x.name});}
  for(const x of p.projects.renameRemote)cmd('project_update',{id:x.todoistId,name:x.name},null,{kind:'project',name:x.name});
+ for(const x of p.sections.dupRemote)cmd('section_delete',{id:x.todoistId},null,{kind:'dupsec',id:x.todoistId});
  for(const x of p.sections.createRemote){const proj=pid(x.project);if(!proj)continue;const t=crypto.randomUUID();temp.s.set(sectionKey(x.project,x.name),t);cmd('section_add',{name:x.name,project_id:proj},t,{kind:'section',project:x.project,name:x.name});}
  for(const x of T.createRemote){
   const n=x.norm,t=crypto.randomUUID(),a={content:n.title,priority:5-n.prio};
@@ -132,6 +133,7 @@ export async function runSync({client,user,settings,mode='preview',force=false,q
  const maxPos=new Map();for(const t of local.tasks)maxPos.set(t.project||'',Math.max(maxPos.get(t.project||'')||0,t.position||0));
  const rows=[],cur=new Map(local.tasks.map(t=>[String(t.id),t])),slotJobs=[];
  for(const x of T.createRemote){const id=idMap.get(String(x.localId));if(id)lk('task',String(x.localId),id,snap(x.norm));}
+ if(linkRows.length){await up(client,'enkidu_todoist_links',linkRows,'user_id,kind,local_key');linkRows.length=0;}
  for(const x of T.createLocal){
   const n=x.norm,id=crypto.randomUUID();byRemote.set(x.todoistId,id);
   const pos=(maxPos.get(n.place.project)||0)+1024;maxPos.set(n.place.project,pos);
@@ -156,6 +158,6 @@ export async function runSync({client,user,settings,mode='preview',force=false,q
   if(!linkRows.some(r=>r.kind==='task'&&r.local_key===String(x.localId)))lk('task',String(x.localId),x.todoistId,snap(x.M));
  }
  if(linkRows.length)await up(client,'enkidu_todoist_links',linkRows,'user_id,kind,local_key');
- summary.errors=errors;summary.changed=rows.length+newProjects.length+newSections.length+delIds.length;
+ summary.dupSections=p.sections.dupRemote.length;summary.errors=errors;summary.changed=rows.length+newProjects.length+newSections.length+delIds.length;
  return {summary,syncToken:blocked?(settings.syncToken||''):remote.sync_token};
 }
