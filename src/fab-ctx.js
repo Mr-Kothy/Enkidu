@@ -7,6 +7,7 @@ import './wk-fit.js';
 import './cal-qy.js';
 import './dash-ui.js';
 import './dash-head.js';
+import './dash-stable.js';
 import './view-menu.js';
 import './nav-today.js';
 import './misc-ui.js';
