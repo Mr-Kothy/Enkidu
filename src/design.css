@@ -45,3 +45,5 @@ html body #tasks .task>.more-btn{inset-inline-end:.1rem;top:auto;bottom:.45rem;w
 html body #tasks .task:hover>.more-btn,html body #tasks .task>.more-btn:focus-visible{opacity:1}
 html body #tasks .task:hover .meta .proj .ic{visibility:hidden}
 @media(hover:none){html body #tasks .task>.more-btn{opacity:.85}html body #tasks .task .meta .proj .ic{visibility:hidden}}
+html body .cal-full .cal-bar{display:none!important}
+html body .fab{background:var(--accent);color:var(--bg);box-shadow:0 6px 18px rgb(0 0 0/.28)}
