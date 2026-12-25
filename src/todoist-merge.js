@@ -1,19 +1,38 @@
 const J=JSON.stringify, lc=s=>String(s??'').toLocaleLowerCase('cs');
 export const SEP='\u0000', INBOX_KEY='__inbox__';
-export const FIELDS=['title','body','due','prio','tags','done','place'];
+export const FIELDS=['title','body','due','prio','tags','done','place','time','dur','deadline'];
+const NEWF=new Set(['time','dur','deadline']), blank=v=>v===''||v==null||v===0;
 export const sectionKey=(p,n)=>p+SEP+n;
 const pn=k=>k===INBOX_KEY?'':k, pk=n=>n===''?INBOX_KEY:n;
+const pad=n=>String(n).padStart(2,'0');
 const tagsNorm=a=>[...new Set((a||[]).map(t=>String(t).replace(/^@/,'').trim()).filter(Boolean))].sort((x,y)=>x.localeCompare(y,'cs'));
-export function normLocal(t,taskByLocal){
+export function remoteDue(d){
+ if(!d)return {day:'',rec:'',time:''};
+ const s=String(d.date||'');let day=s.slice(0,10),time='';
+ if(s.length>10){
+  if(/Z$/.test(s)){const x=new Date(s);if(!isNaN(x)){day=x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate());time=pad(x.getHours())+':'+pad(x.getMinutes());}}
+  else time=s.slice(11,16);
+ }
+ return {day,rec:d.is_recurring?(d.string||''):'',time};
+}
+export function normLocal(t,taskByLocal,slots){
  const pl=t.parentId==null?null:taskByLocal.get(String(t.parentId));
- return {title:String(t.title||'').trim(),body:t.bodyMarkdown||'',due:{day:t.day||'',rec:t.recurrence||''},prio:t.priority??4,tags:tagsNorm(t.tags),done:!!t.done,
-  place:{project:t.project||'',section:t.section||'',parent:t.parentId==null?null:(pl?pl.todoist_id:'local:'+t.parentId)}};
+ const rec=t.recurrence||'',day=t.day||'',sl=slots?slots[String(t.id)]:null;
+ let time='';
+ if(!rec&&day&&sl&&/^\d{1,2}:\d{2}$/.test(String(sl.time||''))){const [h,m]=sl.time.split(':');time=pad(Number(h))+':'+m;}
+ const dur=time&&sl&&Number(sl.dur)>0?Number(sl.dur):0;
+ return {title:String(t.title||'').trim(),body:t.bodyMarkdown||'',due:{day,rec},prio:t.priority??4,tags:tagsNorm(t.tags),done:!!t.done,
+  place:{project:t.project||'',section:t.section||'',parent:t.parentId==null?null:(pl?pl.todoist_id:'local:'+t.parentId)},
+  time,dur,deadline:sl&&sl.dl?String(sl.dl).slice(0,10):''};
 }
 export function normRemote(r,projName,secName){
- const due=r.due?{day:String(r.due.date||'').slice(0,10),rec:r.due.is_recurring?(r.due.string||''):''}:{day:'',rec:''};
+ const rd=remoteDue(r.due),due={day:rd.day,rec:rd.rec},time=rd.rec?'':rd.time;
+ const dur=time&&r.duration&&r.duration.unit==='minute'?(Number(r.duration.amount)||0):0;
  return {title:String(r.content||'').trim(),body:r.description||'',due,prio:5-(Number(r.priority)||1),tags:tagsNorm(r.labels),done:!!r.checked,
-  place:{project:projName(r.project_id),section:r.section_id?secName(r.section_id):'',parent:r.parent_id||null}};
+  place:{project:projName(r.project_id),section:r.section_id?secName(r.section_id):'',parent:r.parent_id||null},
+  time,dur,deadline:r.deadline&&r.deadline.date?String(r.deadline.date).slice(0,10):''};
 }
+export const withDefaults=B=>B?{time:'',dur:0,deadline:'',...B}:B;
 export function merge3(L,R,B){
  const M={},conf=[];
  for(const f of FIELDS){
@@ -21,6 +40,7 @@ export function merge3(L,R,B){
   if(l===r)M[f]=L[f];
   else if(b!==null&&l===b)M[f]=R[f];
   else if(b!==null&&r===b)M[f]=L[f];
+  else if(b===null&&NEWF.has(f)){M[f]=blank(R[f])?L[f]:R[f];}
   else{M[f]=R[f];conf.push(f);}
  }
  return {M,conf};
@@ -31,8 +51,9 @@ const depthSort=(rows,id,parent)=>{
  return [...rows].sort((a,b)=>d(a)-d(b));
 };
 export function plan({local,links,remote,selected}){
- const out={projects:{createRemote:[],createLocal:[],link:[]},sections:{createRemote:[],createLocal:[],link:[]},tasks:{createRemote:[],createLocal:[],updateLocal:[],updateRemote:[],touch:[]},conflicts:0,warnings:[],skipped:0,autoLinked:0,maps:{}};
- const sel=new Set([...selected].map(lc)),inSel=n=>sel.has(lc(n));
+ const out={projects:{createRemote:[],createLocal:[],link:[]},sections:{createRemote:[],createLocal:[],link:[]},tasks:{createRemote:[],createLocal:[],updateLocal:[],updateRemote:[],touch:[],deleteLocal:[],deleteRemote:[],dropLink:[]},conflicts:0,warnings:[],skipped:0,autoLinked:0,maps:{}};
+ const sel=selected==='*'?null:new Set([...selected].map(lc)),inSel=n=>sel===null||sel.has(lc(n));
+ const slots=local.slots||{};
  const lp=new Map(),rp=new Map(),ls=new Map(),tl=new Map(),tr=new Map(),projById=new Map(),secById=new Map();
  for(const l of links.project||[]){lp.set(l.local_key,l);rp.set(l.todoist_id,l);projById.set(l.todoist_id,pn(l.local_key));}
  for(const l of links.section||[]){const [p,n]=l.local_key.split(SEP);ls.set(l.local_key,l);secById.set(l.todoist_id,{project:p,name:n});}
@@ -97,17 +118,24 @@ export function plan({local,links,remote,selected}){
   const r=arr.shift(),pseudo={local_key:String(t.id),todoist_id:r.id,snapshot:null};
   tl.set(String(t.id),pseudo);tr.set(r.id,pseudo);out.autoLinked++;
  }
+ const localIds=new Set((local.tasks||[]).map(t=>String(t.id)));
+ for(const l of links.task||[]){
+  if(localIds.has(String(l.local_key)))continue;
+  const r=incoming.get(l.todoist_id);
+  if(r&&r.is_deleted)out.tasks.dropLink.push({localId:String(l.local_key)});
+  else out.tasks.deleteRemote.push({localId:String(l.local_key),todoistId:l.todoist_id});
+ }
  for(const t of local.tasks||[]){
   if(!inSel(t.project||''))continue;
   const link=tl.get(String(t.id));
-  if(!link){if(t.done)out.skipped++;else out.tasks.createRemote.push({localId:t.id,norm:normLocal(t,tl)});continue;}
+  if(!link){if(t.done)out.skipped++;else out.tasks.createRemote.push({localId:t.id,norm:normLocal(t,tl,slots)});continue;}
   remoteTask.add(link.todoist_id);
   const r=incoming.get(link.todoist_id);
-  if(r&&r.is_deleted){out.warnings.push('Úkol „'+t.title+'“ je v Todoistu smazaný – v Enkidu zůstává.');continue;}
-  const Lc=normLocal(t,tl),B=link.snapshot&&link.snapshot.title!==undefined?link.snapshot:null;
+  if(r&&r.is_deleted){out.tasks.deleteLocal.push({localId:String(t.id),todoistId:link.todoist_id});continue;}
+  const Lc=normLocal(t,tl,slots),B=link.snapshot&&link.snapshot.title!==undefined?withDefaults(link.snapshot):null;
   let Rc=B;
   if(r){
-   if(projName(r.project_id)===undefined){out.warnings.push('Úkol „'+t.title+'“ byl v Todoistu přesunut mimo vybrané projekty – přeskočeno.');continue;}
+   if(projName(r.project_id)===undefined){out.warnings.push('Úkol „'+t.title+'“ byl v Todoistu přesunut mimo synchronizované projekty – přeskočeno.');continue;}
    Rc=normRemote(r,projName,secName);
   }
   if(!Rc)continue;

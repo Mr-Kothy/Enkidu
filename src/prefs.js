@@ -13,7 +13,9 @@ export function toggleFav(kind,name){const all=read(FAV),k=key(kind,name);if(all
 export function getCalConfig(){const v=read(CAL);return {list:Array.isArray(v.list)?v.list.filter(c=>c&&typeof c==='object'&&c.id&&c.url):[],proxy:typeof v.proxy==='string'?v.proxy:''};}
 export function setCalConfig(c){write(CAL,{list:c.list||[],proxy:c.proxy||''});}
 export function getSlot(id){const v=read(TT)[String(id)];return v&&typeof v==='object'?v:null;}
-export function setSlot(id,slot){const all=read(TT),k=String(id);if(slot&&(slot.time||slot.dur))all[k]={time:slot.time||'',dur:slot.dur||0};else delete all[k];write(TT,all);}
+export function setSlot(id,slot){const all=read(TT),k=String(id),prev=all[k]||{};if(slot&&slot.dl===undefined&&prev.dl)slot={...slot,dl:prev.dl};if(slot&&(slot.time||slot.dur||slot.dl))all[k]={time:slot.time||'',dur:slot.dur||0,...(slot.dl?{dl:slot.dl}:{})};else delete all[k];write(TT,all);}
+export const getDeadline=id=>String(getSlot(id)?.dl||'');
+export function setDeadline(id,v){const s=getSlot(id)||{};setSlot(id,{time:s.time||'',dur:s.dur||0,dl:v||''});}
 export const getNote=n=>String(read(PN)[String(n)]||'');
 export function setNote(n,t){const all=read(PN),k=String(n);if(String(t).trim())all[k]=String(t);else delete all[k];write(PN,all);}
 export const getNotes=()=>read(NT);

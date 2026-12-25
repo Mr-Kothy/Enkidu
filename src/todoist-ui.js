@@ -4,18 +4,20 @@ const settings=document.getElementById('settings'),closeRow=document.getElementB
 const chk=r=>{if(r.error)throw new Error(r.error.message||'Chyba databáze.');return r.data;};
 const loadCfg=async c=>chk(await c.client.from('enkidu_prefs').select('value').eq('user_id',c.user.id).eq('name','todoist').maybeSingle())?.value||{};
 const saveCfg=async(c,v)=>chk(await c.client.from('enkidu_prefs').upsert({user_id:c.user.id,name:'todoist',value:v,updated_at:new Date().toISOString()},{onConflict:'user_id,name'}));
-const FIVE=5*60*1000;
-async function sync(c,cfg,mode){
- const out=await runSync({client:c.client,user:c.user,settings:cfg,mode});
- if(mode==='apply'){cfg.syncToken=out.syncToken;cfg.lastSync=Date.now();cfg.initialized=true;await saveCfg(c,cfg);}
+const V=2;
+let busy=false,syncing=false;
+const reloadApp=async()=>{const a=window.enkidu;if(a&&typeof a.reload==='function')await a.reload();else location.reload();};
+async function sync(c,cfg,mode,opts={}){
+ const out=await runSync({client:c.client,user:c.user,settings:cfg,mode,force:!!opts.force,quick:!!opts.quick});
+ if(mode==='apply'){cfg.syncToken=out.syncToken;cfg.lastSync=Date.now();cfg.initialized=true;cfg.v=V;await saveCfg(c,cfg);}
  return out.summary;
 }
 if(settings&&closeRow){
  const box=document.createElement('details');
- box.innerHTML='<summary>Synchronizace s Todoistem</summary><p>Obousměrná synchronizace úkolů, sekcí a projektů. Token najdeš v Todoistu v Nastavení → Integrace → Vývojář. Ukládá se do tvého účtu v Supabase, nikomu ho neposílej.</p><label>API token<input type="password" autocomplete="off" data-token></label><p><button type="button" data-load>Načíst projekty</button></p><div data-projects hidden></div><label data-autolabel hidden><input type="checkbox" data-auto> Synchronizovat při otevření aplikace (nejvýš jednou za 5 minut)</label><p data-actions hidden><button type="button" data-save>Uložit výběr</button> <button type="button" data-preview>Náhled změn</button> <button type="button" data-run>Synchronizovat</button></p><div data-result></div><p role="status"></p>';
+ box.innerHTML='<summary>Synchronizace s Todoistem</summary><p>Obousměrná synchronizace úkolů, sekcí a projektů včetně času, délky, deadlinu a mazání. Token najdeš v Todoistu v Nastavení → Integrace → Vývojář. Ukládá se do tvého účtu v Supabase, nikomu ho neposílej.</p><label>API token<input type=\"password\" autocomplete=\"off\" data-token></label><label><input type=\"checkbox\" data-all checked> Synchronizovat celý Todoist (všechny projekty)</label><label><input type=\"checkbox\" data-live checked> Živá synchronizace (změny se přenášejí do ~minuty)</label><p><button type=\"button\" data-load>Načíst projekty</button></p><div data-projects hidden></div><p data-actions hidden><button type=\"button\" data-save>Uložit nastavení</button> <button type=\"button\" data-preview>Náhled změn</button> <button type=\"button\" data-run>Synchronizovat</button></p><div data-result></div><p role=\"status\"></p>';
  settings.insertBefore(box,closeRow);
  const $=s=>box.querySelector(s),status=$('[role=status]'),result=$('[data-result]'),list=$('[data-projects]');
- let c=null,cfg={},busy=false;
+ let c=null,cfg={};
  const say=t=>{status.textContent=t;};
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
  const getToken=()=>$('[data-token]').value.trim()||cfg.token||'';
@@ -24,18 +26,18 @@ if(settings&&closeRow){
   list.replaceChildren();
   const sel=new Set(cfg.selected||[]);
   for(const n of names){const l=el('label');const i=el('input');i.type='checkbox';i.value=n;i.checked=sel.has(n);l.append(i,document.createTextNode(' '+(n===''?'Inbox':n)));list.append(l);}
-  list.hidden=false;$('[data-actions]').hidden=false;$('[data-autolabel]').hidden=false;$('[data-auto]').checked=!!cfg.auto;
+  list.hidden=!!$('[data-all]').checked;
  };
  const persist=async()=>{
-  const token=getToken(),selected=selectedNow(),auto=$('[data-auto]').checked;
-  const changed=JSON.stringify([...selected].sort())!==JSON.stringify([...(cfg.selected||[])].sort())||token!==(cfg.token||'');
-  cfg={...cfg,token,selected,auto};
-  if(changed)cfg.syncToken='';
+  const token=getToken(),all=$('[data-all]').checked,live=$('[data-live]').checked,selected=list.hidden&&cfg.selected?cfg.selected:selectedNow();
+  const changed=JSON.stringify([...selected].sort())!==JSON.stringify([...(cfg.selected||[])].sort())||token!==(cfg.token||'')||all!==(cfg.all!==false);
+  cfg={...cfg,token,selected,all,live};
+  if(changed||(cfg.v||0)<V)cfg.syncToken='';
   await saveCfg(c,cfg);
  };
  const render=s=>{
   result.replaceChildren();const ul=el('ul');
-  const rows=[['Nové projekty',s.projectsNew],['Nové sekce',s.sectionsNew],['Spárované existující úkoly',s.matched],['Úkoly do Todoistu',s.toTodoist],['Úkoly z Todoistu',s.fromTodoist],['Změněno v Enkidu',s.updatedLocal],['Změněno v Todoistu',s.updatedRemote],['Konflikty (vyhrává Todoist)',s.conflicts]];
+  const rows=[['Nové projekty',s.projectsNew],['Nové sekce',s.sectionsNew],['Spárované existující úkoly',s.matched],['Úkoly do Todoistu',s.toTodoist],['Úkoly z Todoistu',s.fromTodoist],['Změněno v Enkidu',s.updatedLocal],['Změněno v Todoistu',s.updatedRemote],['Smazáno v Enkidu',s.deletedLocal],['Smazáno v Todoistu',s.deletedRemote],['Konflikty (vyhrává Todoist)',s.conflicts]];
   for(const [a,b] of rows)ul.append(el('li',a+': '+b));
   result.append(ul);
   for(const w of [...s.warnings,...s.errors])result.append(el('p',w));
@@ -46,10 +48,13 @@ if(settings&&closeRow){
   c=await cloud();
   if(!c){say('Synchronizace funguje jen po přihlášení (Cloudový režim).');box.querySelectorAll('input,button').forEach(i=>{i.disabled=true;});return;}
   cfg=await loadCfg(c);
+  $('[data-all]').checked=cfg.all!==false;$('[data-live]').checked=cfg.live!==false;
+  $('[data-actions]').hidden=false;
   if(cfg.token){$('[data-token]').placeholder='Token je uložený';
    const lp=chk(await c.client.from('enkidu_projects').select('name').eq('user_id',c.user.id));
    showProjects([...new Set(['',...(cfg.selected||[]),...lp.map(p=>p.name)])]);}
  };
+ $('[data-all]').onchange=()=>{list.hidden=$('[data-all]').checked||!list.childNodes.length;};
  box.addEventListener('toggle',()=>{if(box.open)act(init);});
  $('[data-load]').onclick=()=>act(async()=>{
   await init();if(!c)return;
@@ -59,28 +64,47 @@ if(settings&&closeRow){
   const lp=chk(await c.client.from('enkidu_projects').select('name').eq('user_id',c.user.id));
   cfg={...cfg,token};
   showProjects([...new Set(['',...remote.filter(p=>!p.inbox_project&&!p.is_inbox_project).map(p=>p.name),...lp.map(p=>p.name)])].sort((a,b)=>a===''?-1:b===''?1:a.localeCompare(b,'cs')));
-  say('Vyber projekty, které se mají synchronizovat.');
+  say($('[data-all]').checked?'Synchronizuje se celý Todoist, výběr projektů se nepoužije.':'Vyber projekty, které se mají synchronizovat.');
  });
  $('[data-save]').onclick=()=>act(async()=>{await persist();say('Uloženo.');});
- $('[data-preview]').onclick=()=>act(async()=>{await persist();if(!cfg.selected.length){say('Vyber aspoň jeden projekt.');return;}say('Počítám změny…');const s=await sync(c,cfg,'preview');render(s);say(s.full?'První synchronizace porovná vše. Nic se zatím nezapsalo.':'Nic se zatím nezapsalo.');});
+ const need=()=>{if(!getToken()){say('Zadej token.');return false;}if(!cfg.all&&!(cfg.selected||[]).length){say('Vyber aspoň jeden projekt.');return false;}return true;};
+ $('[data-preview]').onclick=()=>act(async()=>{await persist();if(!need())return;say('Počítám změny…');const s=await sync(c,cfg,'preview');render(s);say(s.blocked?'Pozor: plánuje se hromadné mazání ('+s.blocked.local+' v Enkidu, '+s.blocked.remote+' v Todoistu). Nic se zatím nezapsalo.':s.full?'První synchronizace porovná vše. Nic se zatím nezapsalo.':'Nic se zatím nezapsalo.');});
  $('[data-run]').onclick=()=>act(async()=>{
-  await persist();if(!cfg.selected.length){say('Vyber aspoň jeden projekt.');return;}
-  if(!cfg.initialized&&!window.confirm('První synchronizace zapíše změny do Todoistu i do Enkidu. Doporučuji nejdřív zkusit jeden testovací projekt. Pokračovat?'))return;
-  say('Synchronizuji…');const s=await sync(c,cfg,'apply');render(s);
-  say(s.errors.length?'Hotovo s chybami: '+s.errors.length+'.':'Hotovo.');
-  if(s.changed)setTimeout(()=>location.reload(),1500);
+  await persist();if(!need())return;
+  if((cfg.v||0)<V&&!window.confirm('Synchronizace se rozšiřuje na celý Todoist včetně času, délky, deadlinů a mazání úkolů na obou stranách. Úkol smazaný na jedné straně se smaže i na druhé. Máš zálohu? Pokračovat?'))return;
+  say('Synchronizuji…');let s=await sync(c,cfg,'apply');
+  if(s.blocked&&window.confirm('Plánuje se hromadné mazání: '+s.blocked.local+' úkolů v Enkidu a '+s.blocked.remote+' v Todoistu. Opravdu je smazat?')){say('Mažu…');s=await sync(c,cfg,'apply',{force:true});}
+  render(s);say(s.errors.length?'Hotovo s chybami: '+s.errors.length+'.':s.blocked?'Hromadné mazání přeskočeno.':'Hotovo.');
+  if(s.changed)setTimeout(()=>reloadApp(),600);
  });
 }
-(async()=>{
+const live={timer:0,last:0,wait:0,deep:0};
+const typing=()=>{const a=document.activeElement;return !!a&&(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable);};
+async function liveRun(quick){
+ if(busy||document.hidden)return;
+ if(typing()){clearTimeout(live.wait);live.wait=setTimeout(()=>liveRun(quick),5000);return;}
+ if(Date.now()-live.last<8000)return;
+ busy=true;syncing=true;if(!quick)live.deep=Date.now();
  try{
   const c=await cloud();if(!c)return;
   const cfg=await loadCfg(c);
-  if(!cfg.auto||!cfg.initialized||!cfg.token||!(cfg.selected||[]).length)return;
-  if(Date.now()-(cfg.lastSync||0)<FIVE)return;
-  const last=Number(sessionStorage.getItem('enkidu-autosync')||0);
-  if(Date.now()-last<30000)return;
-  sessionStorage.setItem('enkidu-autosync',String(Date.now()));
-  const s=await sync(c,cfg,'apply');
-  if(s.changed)location.reload();
+  if(cfg.live===false||(cfg.v||0)<V||!cfg.initialized||!cfg.token)return;
+  const s=await sync(c,cfg,'apply',{quick});
+  if(s.changed)await reloadApp();
+ }catch{}finally{busy=false;syncing=false;live.last=Date.now();}
+}
+const schedule=ms=>{clearTimeout(live.timer);live.timer=setTimeout(()=>liveRun(false),ms);};
+const f0=window.fetch.bind(window);
+window.fetch=(u,o)=>{
+ try{
+  const url=String(u&&u.url||u),m=String(o&&o.method||u&&u.method||'GET').toUpperCase();
+  if(!syncing&&m!=='GET'&&m!=='HEAD'){
+   if(/\/rest\/v1\/enkidu_tasks/.test(url))schedule(4000);
+   else if(/\/rest\/v1\/enkidu_prefs/.test(url)&&String(o&&o.body||'').includes('tasktimes'))schedule(4000);
+  }
  }catch{}
-})();
+ return f0(u,o);
+};
+setInterval(()=>{if(!document.hidden&&Date.now()-live.last>40000)liveRun(Date.now()-live.deep<300000);},15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-live.last>10000)liveRun(Date.now()-live.deep<300000);});
+setTimeout(()=>liveRun(false),3000);
