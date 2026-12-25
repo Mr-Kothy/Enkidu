@@ -4,4 +4,10 @@ html,body{overflow-x:clip;max-width:100%}
 html body .enkidu-layout main.notes-full{grid-template-columns:minmax(0,1fr)}
 .enkidu-layout main{min-width:0;max-width:100%;overflow-wrap:anywhere}
 .enkidu-layout main img,.enkidu-layout main svg:not(.ic),.enkidu-layout main video{max-width:100%}
+html body .ctx-menu{left:.5rem!important;right:.5rem;top:auto!important;bottom:calc(.5rem + env(safe-area-inset-bottom));min-width:0;max-width:none;max-height:70vh;border-radius:1rem;padding:.4rem;transform-origin:bottom center;box-shadow:0 -6px 30px rgb(0 0 0/.3)}
+html body .ctx-menu button{padding:.75rem .85rem}
+html body .ctx-menu .row button{padding:.55rem .85rem}
+html body .more-btn,html body .section-head .sec-more{width:2.4rem;height:2.4rem;opacity:.75}
+html body .enkidu-layout .proj-row .more-btn{width:2.2rem;height:2.2rem}
+html body .section-head .sort-btn{width:2.4rem;height:2.4rem}
 }
