@@ -1,7 +1,8 @@
 import {getNotes,setNotes} from './prefs.js';
 import {iconNode} from './icons.js';
 const nav=document.querySelector('.enkidu-layout nav'),main=document.querySelector('main');
-if(nav&&main){
+export function mountNotes(cfg){
+if(!(nav&&main))return;
 const CSS=`html .enkidu-layout main.notes-full{max-width:none;margin:0;padding:0;height:100vh;display:grid;grid-template-columns:var(--nl-w,21rem) minmax(0,1fr);min-width:0;min-height:0;position:relative}
 .nt-list{display:flex;flex-direction:column;min-height:0;border-inline-end:1px solid var(--line);background:var(--side)}
 .nt-top{display:flex;gap:.4rem;padding:.7rem .7rem .4rem}.nt-top input{flex:1;border-radius:99px!important;padding:.4rem .8rem!important}
@@ -33,27 +34,31 @@ const CSS=`html .enkidu-layout main.notes-full{max-width:none;margin:0;padding:0
 .nt-none{display:grid;place-content:center;gap:.8rem;text-align:center;color:var(--muted);height:100%}.nt-none button{justify-self:center;background:var(--accent);color:var(--bg);border:0;padding:.5rem 1.2rem}
 .nt-split{position:absolute;top:0;bottom:0;left:calc(var(--nl-w,21rem) - 4px);width:8px;cursor:col-resize;z-index:6;touch-action:none}.nt-split:hover,.nt-split[data-active]{background:color-mix(in srgb,var(--accent) 35%,transparent)}
 @media(max-width:700px){html .enkidu-layout main.notes-full{height:calc(100dvh - 3.2rem);grid-template-columns:1fr}.nt-split{display:none}.notes-full[data-v=list] .nt-edit{display:none}.notes-full[data-v=edit] .nt-list{display:none}.nt-back{display:inline-grid!important}.nt-ed{padding:1rem 1rem 6rem}}`;
-const st=document.createElement('style');st.textContent=CSS;document.head.append(st);
+if(!document.getElementById('nt-css')){const st=document.createElement('style');st.id='nt-css';st.textContent=CSS+'.nt-date{max-width:46rem;margin:1.1rem auto 0;padding:0 1.6rem;font-size:.85rem;color:var(--muted);text-transform:capitalize}.nt-edit .nt-date+.nt-ed{padding-top:.4rem}';document.head.append(st);}
 const pane=document.createElement('main');pane.className='notes-full';pane.hidden=true;pane.dataset.v='list';
 pane.innerHTML='<section class="nt-list"><div class="nt-top"><input type="search" placeholder="Hledat v pozn\u00e1mk\u00e1ch" aria-label="Hledat v pozn\u00e1mk\u00e1ch" autocomplete="off"><button type="button" class="nt-new" aria-label="Nov\u00e1 pozn\u00e1mka" title="Nov\u00e1 pozn\u00e1mka"></button></div><div class="nt-tags" role="group" aria-label="\u0160t\u00edtky"></div><ul class="nt-items"></ul></section><section class="nt-edit"></section><div class="nt-split" role="separator" aria-orientation="vertical" title="P\u0159eta\u017een\u00edm zm\u011bn\u00ed\u0161 \u0161\u00ed\u0159ku"></div>';
 main.after(pane);
 const $=s=>pane.querySelector(s);
 const searchEl=$('.nt-top input'),newBtn=$('.nt-new'),tagsEl=$('.nt-tags'),itemsEl=$('.nt-items'),editEl=$('.nt-edit'),splitEl=$('.nt-split');
-newBtn.append(iconNode('plus'));
+newBtn.append(iconNode('plus'));if(cfg.newLabel){newBtn.title=cfg.newLabel;newBtn.setAttribute('aria-label',cfg.newLabel);}if(cfg.search){searchEl.placeholder=cfg.search;searchEl.setAttribute('aria-label',cfg.search);}
 const tab=document.createElement('button');tab.type='button';
-const ti=document.createElement('span');ti.className='ico';ti.setAttribute('aria-hidden','true');ti.append(iconNode('book'));
-const tn=document.createElement('span');tn.className='name';tn.textContent='Pozn\u00e1mky';tab.append(ti,tn);
+const ti=document.createElement('span');ti.className='ico';ti.setAttribute('aria-hidden','true');ti.append(iconNode(cfg.icon));
+const tn=document.createElement('span');tn.className='name';tn.textContent=cfg.name;tab.append(ti,tn);
 let open=false,notes={},cur=null,filter={tag:'',trash:false},q='';
 const say=t=>{const s=document.getElementById('status');if(s)s.textContent=t;};
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const load=()=>{notes=getNotes();};
-let saveT=0;const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>setNotes(notes),350);};
+const load=()=>{notes=cfg.get();};
+let saveT=0;const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>cfg.set(notes),350);};
 const strip=l=>l.replace(/^\s*(#{1,6}\s+|[-*+]\s+(\[[ xX]\]\s+)?|\d+\.\s+|>\s*)/,'').replace(/[*_~`]/g,'').trim();
 const lines=b=>b.split('\n');
 const titleOf=b=>{for(const l of lines(b)){const t=strip(l);if(t&&!/^#[^\s#]/.test(l.trim()))return t;}return 'Nov\u00e1 pozn\u00e1mka';};
 const snippetOf=b=>{let seen=false;for(const l of lines(b)){const t=strip(l);if(!t)continue;if(!seen){seen=true;continue;}if(/^(#[\p{L}\p{N}_\/-]+\s*)+$/u.test(t))continue;return t;}return '';};
 const tagsOf=b=>{const out=new Set();let code=false;for(const l of lines(b)){if(/^```/.test(l)){code=!code;continue;}if(code)continue;for(const m of l.matchAll(/(^|\s)#([\p{L}\p{N}_][\p{L}\p{N}_\/-]*)/gu))out.add(m[2]);}return [...out];};
+const parseKey=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d);};
+const dayLabel=k=>/^\d{4}-\d{2}-\d{2}$/.test(k)?new Intl.DateTimeFormat('cs-CZ',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(parseKey(k)):k;
+const firstLine=b=>{for(const l of lines(b)){const t=strip(l);if(t&&!/^(#[\p{L}\p{N}_\/-]+\s*)+$/u.test(t))return t;}return '';};
+const todayKey=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 const fmtD=ms=>{const d=new Date(ms),n=new Date();return d.toDateString()===n.toDateString()?new Intl.DateTimeFormat('cs-CZ',{hour:'2-digit',minute:'2-digit'}).format(d):new Intl.DateTimeFormat('cs-CZ',{day:'numeric',month:'numeric',year:d.getFullYear()===n.getFullYear()?undefined:'numeric'}).format(d);};
 /* ---------- list ---------- */
 function visible(){
@@ -63,7 +68,7 @@ function visible(){
   if(filter.tag&&!tagsOf(n.b).some(t=>t===filter.tag||t.startsWith(filter.tag+'/')))return false;
   if(ql&&!n.b.toLocaleLowerCase('cs').includes(ql))return false;
   return true;
- }).sort((a,b)=>(b[1].p?1:0)-(a[1].p?1:0)||b[1].u-a[1].u);
+ }).sort((a,b)=>cfg.journal?b[0].localeCompare(a[0]):(b[1].p?1:0)-(a[1].p?1:0)||b[1].u-a[1].u);
 }
 function renderTags(){
  tagsEl.replaceChildren();
@@ -77,11 +82,11 @@ function renderTags(){
 function renderList(){
  renderTags();itemsEl.replaceChildren();
  const rows=visible();
- if(!rows.length){const e=document.createElement('li');e.className='nt-empty';e.textContent=filter.trash?'Koš je pr\u00e1zdn\u00fd.':q?'Nic nenalezeno.':'Zat\u00edm \u017e\u00e1dn\u00e9 pozn\u00e1mky. Klikni na \uff0b.';itemsEl.append(e);}
+ if(!rows.length){const e=document.createElement('li');e.className='nt-empty';e.textContent=filter.trash?'Koš je pr\u00e1zdn\u00fd.':q?'Nic nenalezeno.':(cfg.empty||'Zat\u00edm \u017e\u00e1dn\u00e9 pozn\u00e1mky. Klikni na \uff0b.');itemsEl.append(e);}
  for(const [id,n] of rows){
   const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.className='nt-item';b.setAttribute('aria-current',String(id===cur));
-  const t=document.createElement('b');t.textContent=(n.p?'\ud83d\udccc ':'')+titleOf(n.b);
-  const s=document.createElement('span');s.textContent=snippetOf(n.b)||'Bez dal\u0161\u00edho textu';
+  const t=document.createElement('b');t.textContent=cfg.journal?dayLabel(id):(n.p?'\ud83d\udccc ':'')+titleOf(n.b);
+  const s=document.createElement('span');s.textContent=(cfg.journal?firstLine(n.b):snippetOf(n.b))||(cfg.journal?'Pr\u00e1zdn\u00fd z\u00e1znam':'Bez dal\u0161\u00edho textu');
   const d=document.createElement('small');d.textContent=fmtD(n.u);
   b.append(t,s,d);b.onclick=()=>{select(id);pane.dataset.v='edit';};li.append(b);itemsEl.append(li);
  }
@@ -182,17 +187,17 @@ function renderEditor(){
  const sep=()=>{bar.append(document.createElement('i'));};
  const back=btn('\u2039','Zp\u011bt na seznam',()=>{pane.dataset.v='list';},'nt-back');
  if(n.d){
-  btn('Obnovit','Obnovit z ko\u0161e',()=>{n.d=0;n.u=Date.now();setNotes(notes);say('Pozn\u00e1mka obnovena.');cur=null;renderEditor();renderList();});
-  btn('Smazat nav\u017edy','Smazat nav\u017edy',()=>{if(!confirm('Smazat poznámku navždy?'))return;delete notes[cur];setNotes(notes);say('Pozn\u00e1mka smaz\u00e1na.');cur=null;renderEditor();renderList();});
+  btn('Obnovit','Obnovit z ko\u0161e',()=>{n.d=0;n.u=Date.now();cfg.set(notes);say('Pozn\u00e1mka obnovena.');cur=null;renderEditor();renderList();});
+  btn('Smazat nav\u017edy','Smazat nav\u017edy',()=>{if(!confirm('Smazat poznámku navždy?'))return;delete notes[cur];cfg.set(notes);say('Pozn\u00e1mka smaz\u00e1na.');cur=null;renderEditor();renderList();});
  }else{
   btn('B','Tu\u010dn\u011b (Ctrl+B)',()=>wrapSel('**'));btn('I','Kurz\u00edva (Ctrl+I)',()=>wrapSel('*'));btn('S','P\u0159e\u0161krtnout',()=>wrapSel('~~'));btn('`','K\u00f3d',()=>wrapSel('`'));sep();
   btn('H1','Nadpis 1',()=>heading(1));btn('H2','Nadpis 2',()=>heading(2));btn('H3','Nadpis 3',()=>heading(3));sep();
   btn('\u2022','Odr\u00e1\u017eky',()=>listify('- '));btn('1.','\u010c\u00edslovan\u00fd seznam',()=>listify('1. '));btn('\u2611','\u00dakoly',()=>listify('- [ ] '));btn('\u275d','Citace',()=>prefixLines(l=>l.startsWith('> ')?l.slice(2):'> '+l));btn('\ud83d\udd17','Odkaz (Ctrl+K)',link);
   bar.append(Object.assign(document.createElement('span'),{className:'sp'}));
-  pinBtn=btn(iconNode('star'),'P\u0159ipnout',()=>{n.p=n.p?0:1;n.u=Date.now();setNotes(notes);pinBtn.setAttribute('aria-pressed',String(!!n.p));say(n.p?'Pozn\u00e1mka p\u0159ipnuta.':'Pozn\u00e1mka odepnuta.');renderList();});
-  pinBtn.setAttribute('aria-pressed',String(!!n.p));
+  if(!cfg.journal){pinBtn=btn(iconNode('star'),'P\u0159ipnout',()=>{n.p=n.p?0:1;n.u=Date.now();cfg.set(notes);pinBtn.setAttribute('aria-pressed',String(!!n.p));say(n.p?'Pozn\u00e1mka p\u0159ipnuta.':'Pozn\u00e1mka odepnuta.');renderList();});
+  pinBtn.setAttribute('aria-pressed',String(!!n.p));}
   btn(iconNode('copy'),'Zkop\u00edrovat jako Markdown',()=>{navigator.clipboard?.writeText(value);say('Markdown zkop\u00edrov\u00e1n.');});
-  btn(iconNode('trash'),'P\u0159esunout do ko\u0161e',()=>{n.d=1;n.u=Date.now();setNotes(notes);say('Pozn\u00e1mka p\u0159esunuta do ko\u0161e.');cur=null;pane.dataset.v='list';renderEditor();renderList();});
+  btn(iconNode('trash'),'P\u0159esunout do ko\u0161e',()=>{n.d=1;n.u=Date.now();cfg.set(notes);say('Pozn\u00e1mka p\u0159esunuta do ko\u0161e.');cur=null;pane.dataset.v='list';renderEditor();renderList();});
  }
  const sc=document.createElement('div');sc.className='nt-scroll';
  ed=document.createElement('div');ed.className='nt-ed';
@@ -200,6 +205,7 @@ function renderEditor(){
  ed.setAttribute('role','textbox');ed.setAttribute('aria-multiline','true');ed.setAttribute('aria-label','Text pozn\u00e1mky');ed.spellcheck=true;
  value=n.b;hist=[{v:value,s:[value.length,value.length]}];hi=0;lastPush=0;
  ed.innerHTML=html(value);
+ if(cfg.journal){const dh=document.createElement('div');dh.className='nt-date';dh.textContent=dayLabel(cur)+(cur===todayKey()?' \u00b7 dnes':'');sc.append(dh);}
  sc.append(ed);
  sc.addEventListener('mousedown',e=>{if(e.target===sc)setTimeout(()=>{ed.focus();setSel(value.length);},0);});
  infoEl=document.createElement('span');infoEl.textContent=info();
@@ -243,11 +249,19 @@ function toggleChk(i){
  const ls=lines(value),m=ls[i]?.match(/^(\s*[-*+] )\[( |x|X)\](.*)$/);if(!m)return;
  const [a,b]=getSel();ls[i]=m[1]+(m[2]===' '?'[x]':'[ ]')+m[3];commit(ls.join('\n'),[a,b],false);
 }
+function openDay(key){
+ const now=Date.now();
+ if(!notes[key])notes[key]={b:'',p:0,d:0,c:now,u:now};else if(notes[key].d){notes[key].d=0;}
+ filter={tag:'',trash:false};q='';searchEl.value='';cfg.set(notes);
+ select(key);pane.dataset.v='edit';
+ setTimeout(()=>{if(ed){ed.focus();setSel(value.length);}},0);
+}
 function create(){
+ if(cfg.journal)return openDay(todayKey());
  const id=uid(),now=Date.now();
  notes[id]={b:'',p:0,d:0,c:now,u:now};
  if(filter.tag)notes[id].b='\n\n#'+filter.tag;
- filter.trash=false;setNotes(notes);
+ filter.trash=false;cfg.set(notes);
  select(id);pane.dataset.v='edit';
  setTimeout(()=>{if(ed){ed.focus();setSel(0);}},0);
 }
@@ -263,17 +277,19 @@ splitEl.addEventListener('pointerdown',e=>{
 });
 /* ---------- nav integration ---------- */
 function decorate(){
- const calTab=[...nav.children].find(c=>c.matches('button')&&c.querySelector('.name')?.textContent==='Kalend\u00e1\u0159');
+ let calTab=null;for(const nm of cfg.after){calTab=[...nav.children].find(c=>c.matches('button')&&c.querySelector('.name')?.textContent===nm);if(calTab)break;}
  if(calTab){if(tab.previousElementSibling!==calTab)calTab.after(tab);}else if(!tab.isConnected)nav.append(tab);
  if(open){nav.querySelectorAll('[aria-current]').forEach(b=>{if(b!==tab)b.removeAttribute('aria-current');});tab.setAttribute('aria-current','page');}
 }
 new MutationObserver(decorate).observe(nav,{childList:true});decorate();
 function show(on){
  open=on;pane.hidden=!on;
- if(on){pane.dataset.v='list';main.hidden=true;load();if(cur&&!notes[cur])cur=null;if(!cur){const r=visible();if(r.length)cur=r[0][0];}renderList();renderEditor();decorate();document.body.dataset.notes='open';}
- else{tab.removeAttribute('aria-current');document.body.dataset.notes='';if(document.body.dataset.calendar!=='open')main.hidden=false;}
+ if(on){pane.dataset.v='list';main.hidden=true;load();if(cur&&!notes[cur])cur=null;if(!cur){const r=visible();if(r.length)cur=r[0][0];}renderList();renderEditor();decorate();document.body.dataset[cfg.flag]='open';}
+ else{tab.removeAttribute('aria-current');document.body.dataset[cfg.flag]='';if(document.body.dataset.calendar!=='open')main.hidden=false;}
 }
 tab.onclick=()=>show(true);
+if(cfg.journal)document.addEventListener('enkidu:minical-pick',e=>{if(!open)return;e.preventDefault();load();openDay(e.detail.key);});
 nav.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b!==tab&&!b.classList.contains('more-btn')&&open)show(false);},true);
-window.addEventListener('beforeunload',()=>{if(open)clearTimeout(saveT),setNotes(notes);});
+window.addEventListener('beforeunload',()=>{if(open)clearTimeout(saveT),cfg.set(notes);});
 }
+mountNotes({name:'Pozn\u00e1mky',icon:'book',flag:'notes',get:getNotes,set:setNotes,after:['Kalend\u00e1\u0159']});
