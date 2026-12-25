@@ -1,8 +1,8 @@
 import {getHabits,setHabits,COLORS} from './prefs.js';
-import {iconNode} from './icons.js';
+import {iconNode,PROJECT_ICONS,habitIcon} from './icons.js';
 const nav=document.querySelector('.enkidu-layout nav'),main=document.querySelector('main');
 if(nav&&main){
-const CSS=`main.habits-full .hb-top{display:flex;align-items:center;gap:.6rem;margin-bottom:.2rem}main.habits-full .hb-top h1{flex:1;margin:0}
+const CSS=`main.habits-full .hb-top{display:flex;align-items:center;gap:.6rem;margin-bottom:.2rem}main.habits-full .hb-top h1{flex:1;margin:0}main.habits-full .hb-top h1 .ic{width:1.5rem;height:1.5rem;color:var(--hc,var(--accent))}
 main.habits-full button.hb-round{width:2.4rem;height:2.4rem;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--bg);border:0;flex:none}
 main.habits-full button.hb-ghost{width:2.2rem;height:2.2rem;padding:0;border:0;background:transparent;color:var(--muted);border-radius:var(--r);display:grid;place-items:center}main.habits-full button.hb-ghost:hover{background:var(--side);color:var(--ink)}
 .hb-sub{color:var(--muted);font-size:.85rem}
@@ -10,7 +10,7 @@ main.habits-full button.hb-ghost{width:2.2rem;height:2.2rem;padding:0;border:0;b
 .hb-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:.75rem .85rem;margin-top:.7rem;--hc:#2f81c7}
 .hb-head{display:flex;align-items:center;gap:.6rem}
 main.habits-full button.hb-open{flex:1;min-width:0;display:flex;align-items:center;gap:.7rem;text-align:start;background:transparent;border:0;padding:0;color:inherit}
-.hb-badge{width:2.5rem;height:2.5rem;border-radius:50%;display:grid;place-items:center;font-size:1.3rem;background:color-mix(in srgb,var(--hc) 22%,transparent);flex:none}
+.hb-badge{width:2.5rem;height:2.5rem;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--hc) 22%,transparent);color:var(--hc);flex:none}.hb-badge .ic{width:1.3rem;height:1.3rem}
 .hb-txt{min-width:0;display:grid}.hb-name{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb-meta{font-size:.78rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hb-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.15rem;margin-top:.65rem}
 .hb-cell{display:grid;justify-items:center;gap:.15rem;font-size:.66rem;color:var(--muted);min-width:0}
@@ -23,22 +23,21 @@ main.habits-full button.hb-day:disabled{opacity:.22;cursor:default}
 main.habits-full button.hb-day[data-today]{box-shadow:0 0 0 2px var(--card),0 0 0 3.5px var(--hc)}
 .hb-day .ic{width:1.05rem;height:1.05rem;stroke-width:3}
 .hb-empty{margin-top:1.2rem;color:var(--muted)}.hb-presets{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem}
-main.habits-full button.hb-chip{border:1px solid var(--line)!important;background:var(--card);border-radius:99px;padding:.3rem .8rem;font-size:.9rem}
+main.habits-full button.hb-chip{border:1px solid var(--line)!important;background:var(--card);border-radius:99px;padding:.3rem .8rem;font-size:.9rem;display:inline-flex;align-items:center;gap:.4rem}main.habits-full button.hb-chip .ic{width:1rem;height:1rem}
 main.habits-full button.hb-link{border:0;background:transparent;color:var(--muted);padding:.4rem 0;margin-top:1rem}
 .hb-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));gap:.6rem;margin-top:.9rem}
 .hb-tile{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:.6rem .8rem}.hb-tile b{display:block;font-size:1.5rem;line-height:1.2;color:var(--hc)}.hb-tile span{font-size:.78rem;color:var(--muted)}
 .hb-mon{display:flex;align-items:center;gap:.4rem;margin-top:1.2rem}.hb-mon h2{flex:1;margin:0;font-size:1rem;text-align:center;text-transform:capitalize}
 .hb-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.3rem;margin-top:.5rem;justify-items:center}.hb-grid>small{color:var(--muted);font-size:.7rem}
 .hb-weeks{display:flex;align-items:flex-end;gap:.4rem;height:5.5rem;margin-top:.5rem}.hb-weeks div{flex:1;display:grid;align-items:end;height:100%;justify-items:center;font-size:.65rem;color:var(--muted)}.hb-weeks i{display:block;width:100%;background:var(--hc);border-radius:.3rem .3rem 0 0;min-height:2px;opacity:.85}
-.hb-dlg{width:min(26rem,calc(100vw - 1.5rem))}.hb-dlg .emo{display:flex;flex-wrap:wrap;gap:.25rem}.hb-dlg .emo button{width:2.1rem;height:2.1rem;padding:0;border:0;background:transparent;font-size:1.15rem;border-radius:var(--r)}.hb-dlg .emo button[aria-pressed=true]{background:var(--side)}
+.hb-dlg{width:min(26rem,calc(100vw - 1.5rem))}.hb-dlg .hb-icons{margin:0}.hb-dlg .hb-icons button{color:var(--ink)}.hb-dlg .hb-icons button[aria-pressed=true]{background:var(--side);color:var(--accent)}
 .hb-dlg .dow{display:flex;gap:.25rem}.hb-dlg .dow button{flex:1;padding:.35rem 0;border:1px solid var(--line)!important;background:transparent;color:var(--muted);border-radius:var(--r);font-size:.8rem}.hb-dlg .dow button[aria-pressed=true]{background:var(--accent);color:var(--bg);border-color:transparent!important}`;
 const st=document.createElement('style');st.textContent=CSS;document.head.append(st);
 const pane=document.createElement('main');pane.className='habits-full';pane.hidden=true;main.after(pane);
 const tab=document.createElement('button');tab.type='button';
 const ti=document.createElement('span');ti.className='ico';ti.setAttribute('aria-hidden','true');ti.append(iconNode('repeat'));
 const tn=document.createElement('span');tn.className='name';tn.textContent='N\u00e1vyky';tab.append(ti,tn);
-const EMO=['\u2705','\ud83d\udca7','\ud83c\udfc3','\ud83d\udcda','\ud83e\uddd8','\ud83d\ude34','\ud83e\udd57','\ud83d\udcaa','\ud83e\udea5','\u270d\ufe0f','\ud83c\udfb8','\ud83e\uddf9'];
-const PRESETS=[['\ud83d\udca7','P\u00edt vodu',8],['\ud83c\udfc3','Cvi\u010den\u00ed',1],['\ud83d\udcda','\u010cten\u00ed',1],['\ud83e\uddd8','Meditace',1],['\ud83d\ude34','J\u00edt sp\u00e1t do 23:00',1]];
+const PRESETS=[['drop','P\u00edt vodu',8],['bike','Cvi\u010den\u00ed',1],['book','\u010cten\u00ed',1],['sprout','Meditace',1],['bed','J\u00edt sp\u00e1t do 23:00',1]];
 const WD=['Ne','Po','\u00dat','St','\u010ct','P\u00e1','So'],MON=['leden','\u00fanor','b\u0159ezen','duben','kv\u011bten','\u010derven','\u010dervenec','srpen','z\u00e1\u0159\u00ed','\u0159\u00edjen','listopad','prosinec'];
 let open=false,habits={},view='list',month=new Date(),arch=false;
 const say=t=>{const s=document.getElementById('status');if(s)s.textContent=t;};
@@ -68,7 +67,7 @@ function bump(id,k){
  const h=habits[id],c=cnt(h,k);let n;
  if(h.t<=1)n=c>=1?0:1;else n=c>=h.t?0:c+1;
  if(n)h.x[k]=n;else delete h.x[k];
- save();if(n>=h.t&&k===K(noon())){const s=stats(h);say(h.n+' splněno'+(s.cur>1?' \ud83d\udd25 '+s.cur+' dní v řadě':'')+'.');}
+ save();if(n>=h.t&&k===K(noon())){const s=stats(h);say(h.n+' spln\u011bno'+(s.cur>1?', s\u00e9rie '+s.cur+' dn\u00ed v \u0159ad\u011b':'')+'.');}
  render();
 }
 function dayBtn(id,h,d,big){
@@ -79,15 +78,16 @@ function dayBtn(id,h,d,big){
  if(d>today&&K(d)!==K(today))b.disabled=true;
  if(c>=h.t)b.append(iconNode('check'));else b.textContent=h.t>1&&c>0?c+'/'+h.t:big?'':String(d.getDate());
  if(big&&c<h.t&&!b.textContent)b.append(iconNode('check'));
- b.setAttribute('aria-label',h.n+', '+d.getDate()+'. '+(d.getMonth()+1)+'.'+(c>=h.t?' splněno':''));b.setAttribute('aria-pressed',String(c>=h.t));
+ b.setAttribute('aria-label',h.n+', '+d.getDate()+'. '+(d.getMonth()+1)+'.'+(c>=h.t?' spln\u011bno':''));b.setAttribute('aria-pressed',String(c>=h.t));
  b.onclick=()=>bump(id,k);return b;
 }
 function card(id,h){
  const s=stats(h),c=el('div','hb-card');c.style.setProperty('--hc',h.c);
  const head=el('div','hb-head'),op=el('button','hb-open');op.type='button';
- const meta=(s.cur?'\ud83d\udd25 '+s.cur+' dní · ':'')+s.wn+'/'+s.wd+' tento týden'+(h.t>1?' · '+h.t+'× denně':'');
+ const meta=(s.cur?'S\u00e9rie '+s.cur+' dn\u00ed \u00b7 ':'')+s.wn+'/'+s.wd+' tento t\u00fdden'+(h.t>1?' \u00b7 '+h.t+'\u00d7 denn\u011b':'');
  const txt=el('span','hb-txt');txt.append(el('span','hb-name',h.n),el('span','hb-meta',meta));
- op.append(el('span','hb-badge',h.e),txt);op.onclick=()=>{view=id;month=new Date();render();};
+ const bd=el('span','hb-badge');bd.append(iconNode(habitIcon(h.e)));
+ op.append(bd,txt);op.onclick=()=>{view=id;month=new Date();render();};
  head.append(op,dayBtn(id,h,noon(),true));c.append(head);
  const strip=el('div','hb-strip');
  for(let i=6;i>=0;i--){const d=addD(noon(),-i),cell=el('div','hb-cell');cell.append(el('span','',WD[d.getDay()]),dayBtn(id,h,d,false));strip.append(cell);}
@@ -98,8 +98,8 @@ function head(title,right){
 }
 function renderList(){
  pane.replaceChildren();
- const add=el('button','hb-round');add.type='button';add.append(iconNode('plus'));add.title='Nový návyk';add.setAttribute('aria-label','Nový návyk');add.onclick=()=>editor();
- pane.append(head('Návyky',[add]));
+ const add=el('button','hb-round');add.type='button';add.append(iconNode('plus'));add.title='Nov\u00fd n\u00e1vyk';add.setAttribute('aria-label','Nov\u00fd n\u00e1vyk');add.onclick=()=>editor();
+ pane.append(head('N\u00e1vyky',[add]));
  const act=list(false),today=noon();
  const dueNow=act.filter(([,h])=>due(h,today)),doneNow=dueNow.filter(([,h])=>isDone(h,K(today))).length;
  pane.append(el('p','hb-sub',new Intl.DateTimeFormat('cs-CZ',{weekday:'long',day:'numeric',month:'long'}).format(today)));
@@ -108,27 +108,27 @@ function renderList(){
   sum.append(el('b','','Dnes '+doneNow+' z '+dueNow.length),bar);pane.append(sum);
   for(const [id,h] of act)pane.append(card(id,h));
  }else{
-  pane.append(el('p','hb-empty','Zatím žádné návyky. Začni třeba některým z těchto:'));
+  pane.append(el('p','hb-empty','Zat\u00edm \u017e\u00e1dn\u00e9 n\u00e1vyky. Za\u010dni t\u0159eba n\u011bkter\u00fdm z t\u011bchto:'));
   const pr=el('div','hb-presets');
-  for(const [e,n,t] of PRESETS){const b=el('button','hb-chip',e+' '+n);b.type='button';b.onclick=()=>{const id=uid();habits[id]={n,e,c:COLORS[Object.keys(habits).length%COLORS.length],d:[0,1,2,3,4,5,6],t,a:0,o:Date.now(),s:Date.now(),x:{}};save();render();};pr.append(b);}
+  for(const [e,n,t] of PRESETS){const b=el('button','hb-chip');b.append(iconNode(e),document.createTextNode(n));b.type='button';b.onclick=()=>{const id=uid();habits[id]={n,e,c:COLORS[Object.keys(habits).length%COLORS.length],d:[0,1,2,3,4,5,6],t,a:0,o:Date.now(),s:Date.now(),x:{}};save();render();};pr.append(b);}
   pane.append(pr);
  }
  const ar=list(true);
  if(ar.length){
-  const b=el('button','hb-link',(arch?'Skrýt':'Zobrazit')+' archivované ('+ar.length+')');b.type='button';b.onclick=()=>{arch=!arch;render();};pane.append(b);
+  const b=el('button','hb-link',(arch?'Skr\u00fdt':'Zobrazit')+' archivovan\u00e9 ('+ar.length+')');b.type='button';b.onclick=()=>{arch=!arch;render();};pane.append(b);
   if(arch)for(const [id,h] of ar){const c=card(id,h);c.style.opacity='.6';pane.append(c);}
  }
 }
 function renderDetail(){
  pane.replaceChildren();const h=habits[view];if(!h){view='list';return renderList();}
- const back=el('button','hb-ghost','\u2039');back.type='button';back.style.fontSize='1.6rem';back.setAttribute('aria-label','Zpět');back.onclick=()=>{view='list';render();};
+ const back=el('button','hb-ghost','\u2039');back.type='button';back.style.fontSize='1.6rem';back.setAttribute('aria-label','Zp\u011bt');back.onclick=()=>{view='list';render();};
  const ed=el('button','hb-ghost');ed.type='button';ed.append(iconNode('pencil'));ed.setAttribute('aria-label','Upravit');ed.onclick=()=>editor(view);
- const t=head(h.e+' '+h.n,[ed]);t.prepend(back);pane.append(t);pane.style.setProperty('--hc',h.c);
+ const t=head(h.n,[ed]);t.querySelector('h1').prepend(iconNode(habitIcon(h.e)));t.prepend(back);pane.append(t);pane.style.setProperty('--hc',h.c);
  const s=stats(h),tiles=el('div','hb-tiles');tiles.style.setProperty('--hc',h.c);
- for(const [v,l] of [[s.cur,'Aktuální série'],[s.best,'Nejdelší série'],[s.total,'Splněných dní'],[s.rate+' %','Posledních 30 dní']]){const x=el('div','hb-tile');x.append(el('b','',String(v)),el('span','',l));tiles.append(x);}
+ for(const [v,l] of [[s.cur,'Aktu\u00e1ln\u00ed s\u00e9rie'],[s.best,'Nejdel\u0161\u00ed s\u00e9rie'],[s.total,'Spln\u011bn\u00fdch dn\u00ed'],[s.rate+' %','Posledn\u00edch 30 dn\u00ed']]){const x=el('div','hb-tile');x.append(el('b','',String(v)),el('span','',l));tiles.append(x);}
  pane.append(tiles);
  const mon=el('div','hb-mon'),pv=el('button','hb-ghost','\u2039'),nx=el('button','hb-ghost','\u203a');pv.type=nx.type='button';
- pv.setAttribute('aria-label','Předchozí měsíc');nx.setAttribute('aria-label','Další měsíc');
+ pv.setAttribute('aria-label','P\u0159edchoz\u00ed m\u011bs\u00edc');nx.setAttribute('aria-label','Dal\u0161\u00ed m\u011bs\u00edc');
  pv.onclick=()=>{month=new Date(month.getFullYear(),month.getMonth()-1,1);render();};nx.onclick=()=>{month=new Date(month.getFullYear(),month.getMonth()+1,1);render();};
  mon.append(pv,el('h2','',MON[month.getMonth()]+' '+month.getFullYear()),nx);pane.append(mon);
  const g=el('div','hb-grid');g.style.setProperty('--hc',h.c);
@@ -137,7 +137,7 @@ function renderDetail(){
  for(let i=0;i<off;i++)g.append(el('span'));
  for(let d=1;d<=n;d++)g.append(dayBtn(view,h,new Date(y,m,d,12),false));
  pane.append(g);
- pane.append(el('h2','hb-sub','Posledních 8 týdnů'));
+ pane.append(el('h2','hb-sub','Posledn\u00edch 8 t\u00fdn\u016f'));
  const wk=el('div','hb-weeks');wk.style.setProperty('--hc',h.c);
  const ws=addD(noon(),-((noon().getDay()+6)%7));
  for(let w=7;w>=0;w--){let dn=0,dd=0;for(let i=0;i<7;i++){const x=addD(ws,-w*7+i);if(x>noon())continue;if(due(h,x)){dd++;if(isDone(h,K(x)))dn++;}}
@@ -145,33 +145,35 @@ function renderDetail(){
  pane.append(wk);
 }
 function editor(id){
- const h=id?habits[id]:{n:'',e:EMO[0],c:COLORS[5],d:[0,1,2,3,4,5,6],t:1},v={...h,d:[...h.d]};
+ const h=id?habits[id]:{n:'',e:'check',c:COLORS[5],d:[0,1,2,3,4,5,6],t:1},v={...h,d:[...h.d]};
  const dlg=el('dialog','hb-dlg'),f=el('form');dlg.append(f);
- f.append(el('h2','',id?'Upravit návyk':'Nový návyk'));
+ f.append(el('h2','',id?'Upravit n\u00e1vyk':'Nov\u00fd n\u00e1vyk'));
  const lab=(t,node)=>{const l=el('label','',t);l.append(node);f.append(l);return l;};
- const name=el('input');name.value=v.n;name.placeholder='Např. Pít vodu';name.maxLength=60;lab('Název',name);
- const emo=el('div','emo'),emoIn=el('input');emoIn.value=v.e;emoIn.maxLength=4;emoIn.style.maxWidth='5rem';
- for(const e of EMO){const b=el('button','',e);b.type='button';b.setAttribute('aria-pressed',String(e===v.e));b.onclick=()=>{emoIn.value=e;emo.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));};emo.append(b);}
- const eb=el('div');eb.style.display='grid';eb.style.gap='.4rem';eb.append(emoIn,emo);lab('Ikona',eb);
+ const name=el('input');name.value=v.n;name.placeholder='Nap\u0159. P\u00edt vodu';name.maxLength=60;lab('N\u00e1zev',name);
+ let cur=habitIcon(v.e);
+ const row=el('div'),rl=el('span','','Ikona'),grid=el('div','icon-grid hb-icons');
+ row.style.cssText='display:grid;gap:.3rem';rl.style.cssText='font-size:.85rem;color:var(--muted)';
+ for(const n of PROJECT_ICONS){const b=el('button');b.type='button';b.append(iconNode(n));b.title=n;b.setAttribute('aria-pressed',String(n===cur));b.onclick=()=>{cur=n;grid.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));};grid.append(b);}
+ row.append(rl,grid);f.append(row);
  const cr=el('div','color-row');cr.style.margin='0';
  for(const c of COLORS){const b=el('button','swatch');b.type='button';b.style.background=c;b.setAttribute('aria-pressed',String(c===v.c));b.setAttribute('aria-label',c);b.onclick=()=>{v.c=c;cr.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));};cr.append(b);}
  lab('Barva',cr);
  const dow=el('div','dow');
  for(const i of [1,2,3,4,5,6,0]){const b=el('button','',WD[i]);b.type='button';b.setAttribute('aria-pressed',String(v.d.includes(i)));b.onclick=()=>{v.d=v.d.includes(i)?v.d.filter(x=>x!==i):[...v.d,i];b.setAttribute('aria-pressed',String(v.d.includes(i)));};dow.append(b);}
- lab('Dny v týdnu',dow);
- const tg=el('input');tg.type='number';tg.min=1;tg.max=99;tg.value=v.t;lab('Kolikrát za den (např. 8 sklenic)',tg);
+ lab('Dny v t\u00fddnu',dow);
+ const tg=el('input');tg.type='number';tg.min=1;tg.max=99;tg.value=v.t;lab('Kolikr\u00e1t za den (nap\u0159. 8 sklenic)',tg);
  const err=el('p');err.setAttribute('role','alert');f.append(err);
  const act=el('div','actions');
- if(id){const del=el('button','','Smazat');del.type='button';del.dataset.delete='';del.onclick=()=>{if(!confirm('Smazat návyk včetně historie?'))return;delete habits[id];save();view='list';dlg.close();say('Návyk smazán.');render();};
-  const ar=el('button','',h.a?'Obnovit':'Archivovat');ar.type='button';ar.onclick=()=>{h.a=h.a?0:1;save();view='list';dlg.close();say(h.a?'Návyk archivován.':'Návyk obnoven.');render();};act.append(del,ar);}
- const cancel=el('button','','Zrušit');cancel.type='button';cancel.onclick=()=>dlg.close();
- const ok=el('button','','Uložit');ok.type='submit';act.append(cancel,ok);f.append(act);
+ if(id){const del=el('button','','Smazat');del.type='button';del.dataset.delete='';del.onclick=()=>{if(!confirm('Smazat n\u00e1vyk v\u010detn\u011b historie?'))return;delete habits[id];save();view='list';dlg.close();say('N\u00e1vyk smaz\u00e1n.');render();};
+  const ar=el('button','',h.a?'Obnovit':'Archivovat');ar.type='button';ar.onclick=()=>{h.a=h.a?0:1;save();view='list';dlg.close();say(h.a?'N\u00e1vyk archivov\u00e1n.':'N\u00e1vyk obnoven.');render();};act.append(del,ar);}
+ const cancel=el('button','','Zru\u0161it');cancel.type='button';cancel.onclick=()=>dlg.close();
+ const ok=el('button','','Ulo\u017eit');ok.type='submit';act.append(cancel,ok);f.append(act);
  f.onsubmit=e=>{e.preventDefault();
-  const n=name.value.trim();if(!n){err.textContent='Zadej název návyku.';name.focus();return;}
-  if(!v.d.length){err.textContent='Vyber alespoň jeden den.';return;}
-  const t=Math.max(1,Math.min(99,Math.round(Number(tg.value))||1)),e2=emoIn.value.trim()||'\u2705';
-  if(id)Object.assign(h,{n,e:e2,c:v.c,d:v.d,t});
-  else habits[uid()]={n,e:e2,c:v.c,d:v.d,t,a:0,o:Date.now(),s:Date.now(),x:{}};
+  const n=name.value.trim();if(!n){err.textContent='Zadej n\u00e1zev n\u00e1vyku.';name.focus();return;}
+  if(!v.d.length){err.textContent='Vyber alespo\u0148 jeden den.';return;}
+  const t=Math.max(1,Math.min(99,Math.round(Number(tg.value))||1));
+  if(id)Object.assign(h,{n,e:cur,c:v.c,d:v.d,t});
+  else habits[uid()]={n,e:cur,c:v.c,d:v.d,t,a:0,o:Date.now(),s:Date.now(),x:{}};
   save();dlg.close();render();};
  dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close();});
  dlg.addEventListener('close',()=>dlg.remove());
