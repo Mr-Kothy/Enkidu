@@ -4,13 +4,14 @@ import './notes-ui.js';
 import './todo-ui.js';
 import './pdash.js';
 import './cal-timeline.js';
+import './dash-ui.js';
 const CSS=`html body .fab{width:3.8rem;height:3.8rem;inset-inline-end:2rem;bottom:2rem}
 html body .fab .ic{width:1.7rem;height:1.7rem}
 @media(max-width:700px){html body .fab{width:4rem;height:4rem;inset-inline-end:1.5rem;bottom:calc(1.6rem + env(safe-area-inset-bottom))}}`;
 const st=document.createElement('style');st.textContent=CSS;document.head.append(st);
 const visible=sel=>document.querySelector(sel);
 const ACT={
- dashboard:()=>{const i=visible('main.dash-full:not([hidden]) .ds-add input');if(i){i.scrollIntoView({block:'center'});i.focus();}},
+ dashboard:()=>window.enkiduDashFab?.(),
  notes:()=>visible('main.notes-full:not([hidden]) .nt-new')?.click(),
  journal:()=>visible('main.notes-full:not([hidden]) .nt-new')?.click(),
  habits:()=>visible('main.habits-full:not([hidden]) .hb-round')?.click()

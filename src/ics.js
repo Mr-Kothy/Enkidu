@@ -57,6 +57,21 @@ function parseRule(v){
  }
  return FREQS.includes(r.freq)?r:null;
 }
+const WDN=['ne','po','\u00fat','st','\u010dt','p\u00e1','so'];
+const UNIT={DAILY:['dny','dn\u00ed','ka\u017ed\u00fd den'],WEEKLY:['t\u00fddny','t\u00fddn\u016f','ka\u017ed\u00fd t\u00fdden'],MONTHLY:['m\u011bs\u00edce','m\u011bs\u00edc\u016f','ka\u017ed\u00fd m\u011bs\u00edc'],YEARLY:['roky','let','ka\u017ed\u00fd rok']};
+export function describeRule(r){
+ if(!r||!UNIT[r.freq])return '';
+ const n=r.interval||1,u=UNIT[r.freq];
+ let s=n===1?u[2]:(n<5?'ka\u017ed\u00e9 '+n+' '+u[0]:'ka\u017ed\u00fdch '+n+' '+u[1]);
+ if(r.freq==='WEEKLY'&&r.byday?.length)s+=' ('+r.byday.map(b=>WDN[b.wd]).join(', ')+')';
+ if(r.freq==='MONTHLY'){
+  if(r.byday?.length)s+=' ('+r.byday.map(b=>(b.n>0?b.n+'. ':b.n===-1?'posledn\u00ed ':b.n<0?Math.abs(b.n)+'. od konce ':'')+WDN[b.wd]).join(', ')+')';
+  else if(r.bymonthday?.length)s+=' (dne '+r.bymonthday.join(', ')+'.)';
+ }
+ if(r.count)s+=', celkem '+r.count+'\u00d7';
+ else if(r.until)s+=', do '+r.until.d+'. '+r.until.mo+'. '+r.until.y;
+ return s;
+}
 export function parseICS(text){
  const lines=unfold(text).split('\n'),events=[];let cur=null,calName='';
  for(const line of lines){
@@ -74,7 +89,7 @@ function build(props){
  const ds=first('DTSTART');if(!ds)return null;
  const sc=parseTime(ds.value,ds.params);if(!sc)return null;
  if((first('STATUS')?.value||'').toUpperCase()==='CANCELLED')return null;
- const e={uid:first('UID')?.value||'',title:unesc(first('SUMMARY')?.value||'(bez názvu)'),description:unesc(first('DESCRIPTION')?.value||''),location:unesc(first('LOCATION')?.value||''),url:first('URL')?.value||'',startC:sc,allDay:sc.allDay};
+ const e={uid:first('UID')?.value||'',title:unesc(first('SUMMARY')?.value||'(bez n\u00e1zvu)'),description:unesc(first('DESCRIPTION')?.value||''),location:unesc(first('LOCATION')?.value||''),url:first('URL')?.value||'',startC:sc,allDay:sc.allDay};
  const de=first('DTEND'),du=first('DURATION');
  if(sc.allDay){
   const ec=de?parseTime(de.value,de.params):null;
@@ -154,9 +169,9 @@ function* starts(e,limitMs){
 function occ(e,startMs){
  if(e.allDay){
   const d=new Date(startMs),end=new Date(d.getFullYear(),d.getMonth(),d.getDate()+e.days);
-  return {uid:e.uid,title:e.title,description:e.description,location:e.location,url:e.url,allDay:true,start:d,end};
+  return {uid:e.uid,title:e.title,description:e.description,location:e.location,url:e.url,allDay:true,start:d,end,rule:e.rule||null};
  }
- return {uid:e.uid,title:e.title,description:e.description,location:e.location,url:e.url,allDay:false,start:new Date(startMs),end:new Date(startMs+e.durMs)};
+ return {uid:e.uid,title:e.title,description:e.description,location:e.location,url:e.url,allDay:false,start:new Date(startMs),end:new Date(startMs+e.durMs),rule:e.rule||null};
 }
 export function expand(events,fromMs,toMs_){
  const out=[],over=new Set();
