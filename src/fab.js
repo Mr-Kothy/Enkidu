@@ -13,6 +13,7 @@ const dayKey=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()
 const fmtDay=k=>{const [y,m,d]=k.split('-').map(Number);return new Intl.DateTimeFormat('cs-CZ',{weekday:'short',day:'numeric',month:'numeric'}).format(new Date(y,m-1,d));};
 const CATS={notes:'Pozn\u00e1mky',journal:'Den\u00edk',habits:'N\u00e1vyky',todo:'Inbox'};
 const isOpen=k=>document.body.dataset[k]==='open';
+const ctxKind=()=>isOpen('notes')?'cnote':isOpen('journal')?'cjournal':isOpen('habits')?'chabit':'';
 function targetAt(x,y){
  for(const n of document.elementsFromPoint(x,y)){
   if(n===fab||fab.contains(n)||n.closest?.('.fab-hint'))continue;
@@ -24,9 +25,9 @@ function targetAt(x,y){
    if(c==='journal'||nm===CATS.journal)return {el,kind:'journal',attr:'data-fab-over'};
    if(c==='habits'||nm===CATS.habits)return {el,kind:'newhabit',attr:'data-fab-over'};}
   el=n.closest?.('li.task[data-drop=task]');if(el){const tk=api()?.tasks().find(x=>String(x.id)===el.dataset.id);if(tk)return {el,kind:'subtask',task:tk,attr:'data-drop-over'};}
-  el=n.closest?.('[data-ctx=label]');if(el)return {el,kind:'label',name:el.dataset.name,attr:'data-drop-over'};
-  el=n.closest?.('[data-ctx=project]');if(el)return {el,kind:'project',name:el.dataset.name,attr:'data-drop-over'};
-  el=n.closest?.('nav [data-drop=inbox]');if(el)return {el,kind:'inbox',attr:'data-drop-over'};
+  el=n.closest?.('[data-ctx=label]');if(el){const ck=ctxKind();return ck?{el,kind:ck,pr:'',tag:String(el.dataset.name||'').replace(/^@/,''),attr:'data-drop-over'}:{el,kind:'label',name:el.dataset.name,attr:'data-drop-over'};}
+  el=n.closest?.('[data-ctx=project]');if(el){const ck=ctxKind();return ck?{el,kind:ck,pr:el.dataset.name,tag:'',attr:'data-drop-over'}:{el,kind:'project',name:el.dataset.name,attr:'data-drop-over'};}
+  el=n.closest?.('nav [data-drop=inbox]');if(el){const ck=ctxKind();return ck?{el,kind:ck,pr:'',tag:'',attr:'data-drop-over'}:{el,kind:'inbox',attr:'data-drop-over'};}
   el=n.closest?.('nav [data-drop=today]');if(el)return {el,kind:'today',attr:'data-drop-over'};
   el=n.closest?.('[data-drop=section]');if(el)return {el,kind:'section',project:el.dataset.project||'',section:el.dataset.section||'',attr:'data-drop-over'};
   el=n.closest?.('main.habits-full:not([hidden])');if(el)return {el,kind:'newhabit',attr:'data-fab-over'};
@@ -52,12 +53,15 @@ function describe(t){
  if(t.kind==='day'||t.kind==='mday')return 'na '+fmtDay(t.day);
  return t.section?'v odd\u00edlu '+t.section:(t.project?'v projektu '+t.project:'do Inboxu');
 }
+const CK={cnote:'Nov\u00e1 pozn\u00e1mka',cjournal:'Z\u00e1znam z dne\u0161ka',chabit:'Nov\u00fd n\u00e1vyk'};
+const CKIND={cnote:'note',cjournal:'journal',chabit:'habit'};
 function hintText(t){
  if(!t)return 'Pus\u0165 na den, projekt, \u0161t\u00edtek nebo kategorii';
  if(t.kind==='newnote')return 'Nov\u00e1 pozn\u00e1mka';
  if(t.kind==='journal')return 'Dne\u0161n\u00ed z\u00e1znam den\u00edku';
  if(t.kind==='jday')return 'Z\u00e1znam den\u00edku: '+fmtDay(t.day);
  if(t.kind==='newhabit')return 'Nov\u00fd n\u00e1vyk';
+ if(CK[t.kind])return CK[t.kind]+(t.tag?' se \u0161t\u00edtkem #'+t.tag+' v Inboxu':(t.pr?' v projektu '+t.pr:' v Inboxu'));
  return 'Nov\u00fd \u00fakol '+describe(t);
 }
 function extraOf(t){
@@ -75,6 +79,7 @@ async function createEntry(t){
  if(t.kind==='newnote'){if(!isOpen('notes'))await openTab(CATS.notes);document.querySelector('main.notes-full:not([hidden]) .nt-new')?.click();toast('Nov\u00e1 pozn\u00e1mka vytvo\u0159ena.');}
  else if(t.kind==='journal'){if(!isOpen('journal'))await openTab(CATS.journal);document.querySelector('main.notes-full:not([hidden]) .nt-new')?.click();toast('Z\u00e1znam den\u00edku otev\u0159en.');}
  else if(t.kind==='jday'){t.el.click();toast('Z\u00e1znam den\u00edku: '+fmtDay(t.day)+'.');}
+ else if(CK[t.kind]){document.dispatchEvent(new CustomEvent('enkidu:fab-create',{detail:{kind:CKIND[t.kind],pr:t.pr,tag:t.tag}}));if(t.kind!=='chabit')toast(CK[t.kind]+(t.tag?' se \u0161t\u00edtkem #'+t.tag+' v Inboxu':(t.pr?' v projektu '+t.pr:' v Inboxu'))+'.');}
  else if(t.kind==='newhabit'){if(!isOpen('habits'))await openTab(CATS.habits);document.querySelector('main.habits-full:not([hidden]) .hb-round')?.click();}
 }
 function quickAdd(t,x,y){
@@ -118,7 +123,7 @@ fab=document.querySelector('.fab');if(!fab)return false;
   fab.classList.remove('dragging');fab.style.transform='';
   if(!t||e.type!=='pointerup')return;
   if(t.kind==='day')document.dispatchEvent(new CustomEvent('enkidu:fab-drop',{detail:{day:t.day,x:e.clientX,y:e.clientY}}));
-  else if(t.kind==='newnote'||t.kind==='journal'||t.kind==='jday'||t.kind==='newhabit')createEntry(t);
+  else if(t.kind==='newnote'||t.kind==='journal'||t.kind==='jday'||t.kind==='newhabit'||CK[t.kind])createEntry(t);
   else quickAdd(t,e.clientX,e.clientY);
  };
  fab.addEventListener('pointerup',end);fab.addEventListener('pointercancel',end);
