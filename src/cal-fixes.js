@@ -175,3 +175,18 @@ function quickTask(day,project,x,y){
 document.addEventListener('enkidu:cal-goto',e=>{const k=e.detail?.key;if(!k)return;lastKey=k;lastEmit=k;setTimeout(()=>apply(k),140);});
 function tbTitles(){for(const b of document.querySelectorAll('.tb-cat:not([title])')){const t=b.querySelector('span')?.textContent;if(t){b.title=t;b.setAttribute('aria-label',t);}}}
 mkDrag();tbTitles();new MutationObserver(()=>{mkDrag();tbTitles();}).observe(document.body,{childList:true,subtree:true});
+
+/* day popup: today badge, drop the calendar name / location from event rows */
+const sideEl=()=>document.querySelector('.cal-full .cal-side');
+function tidySide(){
+ const s=sideEl();if(!s)return;
+ const cell=document.querySelector('.cal-cell[data-selected]');
+ s.toggleAttribute('data-today',!!cell&&cell.hasAttribute('data-today'));
+ for(const sp of s.querySelectorAll('.ev-item .sub:not([data-t])')){
+  sp.dataset.t='';
+  const keep=sp.textContent.split(' \u00b7 ').filter(x=>x.includes(' \u2013 '));
+  if(keep.length)sp.textContent=keep.join(' \u00b7 ');else sp.remove();
+ }
+}
+{let raf=0;const s=sideEl();if(s)new MutationObserver(()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(tidySide);}).observe(s,{childList:true,subtree:true});}
+document.addEventListener('click',()=>setTimeout(tidySide,30),true);
