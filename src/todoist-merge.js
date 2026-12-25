@@ -102,7 +102,8 @@ export function plan({local,links,remote,selected}){
  for(const s of remote.sections||[]){if(s.is_deleted||s.is_archived)continue;const k=s.project_id+SEP+lc(s.name);if(!secGroups.has(k))secGroups.set(k,[]);secGroups.get(k).push(s);}
  for(const g of secGroups.values()){
   if(g.length<2)continue;
-  g.sort((a,b)=>(itemCount.get(b.id)||0)-(itemCount.get(a.id)||0)||(secById.has(b.id)?1:0)-(secById.has(a.id)?1:0));
+  const lk1=(a,b)=>(secById.has(b.id)?1:0)-(secById.has(a.id)?1:0),ct=(a,b)=>(itemCount.get(b.id)||0)-(itemCount.get(a.id)||0);
+  g.sort(remote.full_sync===true?(a,b)=>ct(a,b)||lk1(a,b):(a,b)=>lk1(a,b)||ct(a,b));
   const keep=g[0],pr=projById.get(keep.project_id);
   for(const d of g.slice(1)){
    dupSec.add(d.id);

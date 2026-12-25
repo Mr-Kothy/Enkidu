@@ -59,6 +59,12 @@ export async function runSync({client,user,settings,mode='preview',force=false,q
  if(quick&&settings.syncToken&&!(remote.items||[]).length&&!(remote.projects||[]).length&&!(remote.sections||[]).length)
   return {summary:{projectsNew:0,sectionsNew:0,toTodoist:0,fromTodoist:0,updatedLocal:0,updatedRemote:0,deletedLocal:0,deletedRemote:0,conflicts:0,matched:0,skipped:0,warnings:[],errors:[],changed:0,blocked:null,full:false},syncToken:remote.sync_token};
  const local=await loadLocal(client,user),links=await loadLinks(client,user);
+ const known=new Set([...links.section.map(l=>l.todoist_id),...(remote.sections||[]).map(x=>x.id)]);
+ if((remote.items||[]).some(i=>i.section_id&&!i.is_deleted&&!known.has(i.section_id))){
+  const more=await todoist(settings.token,{sync_token:'*',resource_types:JSON.stringify(['sections'])},f);
+  const have=new Set((remote.sections||[]).map(x=>x.id));
+  remote.sections=[...(remote.sections||[]),...(more.sections||[]).filter(x=>!have.has(x.id)&&!x.is_deleted&&!x.is_archived)];
+ }
  const p=plan({local,links,remote,selected:sel});
  if(mode==='apply'&&p.projects.renameLocal.length){
   for(const x of p.projects.renameLocal)await renameProject({cloud:true},x.from,x.to);
