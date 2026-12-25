@@ -27,7 +27,7 @@ async function start(){
  note.textContent='Připojuji sync… ';
  try{
   const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
-  client=createClient(url,key,{auth:{flowType:'pkce'}});
+  client=createClient(url,key,{auth:{flowType:'pkce'},global:{fetch:(u,o)=>fetch(u,o&&typeof o.body==='string'?{...o,body:o.body.replace(/(?<!\\)((?:\\\\)*)\\u0000/g,'$1')}:o)}});
   user=checked(await client.auth.getSession()).session?.user;
  }catch{note.textContent='Sync nedostupný; lokální režim. ';return;}
  if(!user){
@@ -37,7 +37,7 @@ async function start(){
  }
  await bindCloud({
   async load(){const rows=checked(await client.from('enkidu_prefs').select('name,value').eq('user_id',user.id));return Object.fromEntries(rows.map(r=>[r.name,r.value]));},
-  async save(name,value){value=JSON.parse(JSON.stringify(value).replace(/\\u0000/g,''));checked(await client.from('enkidu_prefs').upsert({user_id:user.id,name,value,updated_at:new Date().toISOString()},{onConflict:'user_id,name'}));}
+  async save(name,value){checked(await client.from('enkidu_prefs').upsert({user_id:user.id,name,value,updated_at:new Date().toISOString()},{onConflict:'user_id,name'}));}
  });
  note.textContent='Cloudový režim. ';
  button('Obnovit',()=>location.reload());
