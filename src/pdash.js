@@ -5,11 +5,13 @@ const api=()=>window.enkidu;
 const nav=document.querySelector('.enkidu-layout nav');
 const dashPane=document.querySelector('main.dash-full');
 if(nav&&dashPane){
+const sty=document.createElement('style');sty.textContent='.ep-dot{display:none!important}.ev-item.compact .tm.ev-when,.ds-row .tm{color:var(--faint,var(--muted))!important;font-size:.78rem;opacity:.8}';document.head.append(sty);
 const pane=document.createElement('main');pane.className='dash-full pdash';pane.hidden=true;dashPane.after(pane);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const cs=(a,b)=>String(a).localeCompare(String(b),'cs');
 const pad=n=>String(n).padStart(2,'0');
+const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());};
 const dm=d=>d.getDate()+'.'+(d.getMonth()+1)+'.';
 const hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
 const strip=l=>l.replace(/^\s*(#{1,6}\s+|[-*+]\s+(\[[ xX]\]\s+)?|\d+\.\s+|>\s*)/,'').replace(/[*_~`]/g,'').trim();
@@ -24,15 +26,15 @@ async function openJournal(key){navBtn('Den\u00edk')?.click();await wait(120);do
 function card(title,ic,right){const c=el('section','ds-card'),h=el('h2');h.style.cursor='default';h.append(iconNode(ic),title);if(right!=null&&right!=='')h.append(el('span','',String(right)));c.append(h);return c;}
 function eventsOf(name){
  const cal=window.enkiduCalendars;if(!cal?.byDay)return [];
- const now=new Date(),from=new Date(now.getFullYear(),now.getMonth(),now.getDate()),to=new Date(now.getFullYear(),now.getMonth(),now.getDate()+60);
+ const now=new Date(),from=new Date(now.getFullYear(),now.getMonth(),now.getDate()),to=new Date(now.getFullYear(),now.getMonth(),now.getDate()+31);
  const seen=new Set(),out=[];
- try{for(const list of cal.byDay(from,to).values())for(const o of list){if(o.project!==name)continue;const k=o.calId+'|'+o.uid+'|'+o.start.getTime();if(seen.has(k))continue;seen.add(k);out.push(o);}}catch{}
+ try{for(const list of [...cal.byDay(from,to).values()])for(const o of list){if(o.project!==name)continue;const k=o.calId+'|'+(o.uid||o.title);if(seen.has(k))continue;seen.add(k);out.push(o);}}catch{}
  return out.sort((a,b)=>a.start-b.start).slice(0,15);
 }
 function render(){
  if(cur==null)return;
  const a=api();if(!a)return;
- const name=cur,all=a.tasks(),mine=all.filter(t=>(t.project||'')===name),open=mine.filter(t=>!t.done);
+ const name=cur,all=a.tasks(),mine=all.filter(t=>(t.project||'')===name),openAll=mine.filter(t=>!t.done),lim=addDays(30),open=openAll.filter(t=>t.day&&t.day<=lim).sort((x,y)=>cs(x.day,y.day)),later=openAll.length-open.length;
  const notes=Object.entries(getNotes()).filter(([,n])=>n&&!n.d&&(n.pr||'')===name).sort((x,y)=>y[1].u-x[1].u);
  const jr=Object.entries(getJournal()).filter(([,n])=>n&&!n.d&&(n.pr||'')===name&&String(n.b).trim()).sort((x,y)=>y[0].localeCompare(x[0]));
  const subs=(a.projects()||[]).filter(r=>r.parent===name).map(r=>r.name).sort(cs);
@@ -40,7 +42,7 @@ function render(){
  const top=el('div','ds-top'),back=el('button','ds-btn alt','\u2039 Dashboard');back.type='button';back.onclick=close;
  const h1=el('h1'),col=getColor('p',name);h1.style.display='flex';h1.style.alignItems='center';h1.style.gap='.5rem';
  const ic=iconNode(iconFor(name));if(col)ic.style.color=col;h1.append(ic,name===''?'Inbox':pathOf(name));top.append(back,h1);
- const sub=el('p','ds-sub',open.length+' otev\u0159en\u00fdch \u00fakol\u016f \u00b7 '+notes.length+' pozn\u00e1mek \u00b7 '+jr.length+' z\u00e1znam\u016f den\u00edku');
+ const sub=el('p','ds-sub',open.length+' \u00fakol\u016f na 30 dn\u00ed \u00b7 '+notes.length+' pozn\u00e1mek \u00b7 '+jr.length+' z\u00e1znam\u016f den\u00edku');
  pane.append(top,sub);
  const cols=el('div','ds-cols'),c1=el('div','ds-col'),c2=el('div','ds-col');cols.append(c1,c2);pane.append(cols);
  const tc=card('\u00dakoly','done',open.length?String(open.length):'');
@@ -52,7 +54,8 @@ function render(){
   if(g.label){const head=el('li','section-head'),h2=el('h2','',g.label);head.append(h2,el('span','count',String(rows.length)));ul.append(head);}
   for(const {task,depth} of arrange(rows))ul.append(buildTaskRow(task,depth,cx,render));
  }
- if(ul.children.length)tc.append(ul);else tc.append(el('p','ds-empty','\u017d\u00e1dn\u00e9 otev\u0159en\u00e9 \u00fakoly.'));
+ if(ul.children.length)tc.append(ul);else tc.append(el('p','ds-empty','Na p\u0159\u00ed\u0161t\u00edch 30 dn\u00ed nejsou \u017e\u00e1dn\u00e9 \u00fakoly.'));
+ if(later>0){const lb=el('button','ds-btn alt','+ '+later+' \u00fakol\u016f bez term\u00ednu nebo pozd\u011bji');lb.type='button';lb.style.marginTop='.5rem';lb.onclick=()=>[...nav.querySelectorAll('[data-ctx=project]')].find(r=>r.dataset.name===name)?.querySelector('button')?.click();tc.append(lb);}
  const f=el('form','ds-add'),inp=el('input');inp.type='text';inp.maxLength=300;inp.placeholder='P\u0159idat \u00fakol do projektu';inp.setAttribute('aria-label','Nov\u00fd \u00fakol');
  const go=el('button','','P\u0159idat');go.type='submit';f.append(inp,go);
  f.onsubmit=async e=>{e.preventDefault();const title=inp.value.trim();if(!title)return;go.disabled=true;
