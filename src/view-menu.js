@@ -1,8 +1,8 @@
 import {iconNode} from './icons.js';
-const CSS=`body[data-notes=open] .tb .tb-view,body[data-journal=open] .tb .tb-view,body[data-dashboard=open] .tb .tb-view,body[data-calendar=open] .tb .tb-view,body[data-habits=open] .tb .tb-view{display:none!important}
-.tb .tb-view[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
-.view-menu{min-width:15rem;max-height:calc(100vh - 5rem);overflow:auto}
-.view-menu .vm-sep{height:1px;background:var(--line);margin:.3rem 0}`;
+const CSS=`body[data-notes=open] .tb .tb-sort,body[data-journal=open] .tb .tb-sort,body[data-dashboard=open] .tb .tb-sort,body[data-calendar=open] .tb .tb-sort,body[data-habits=open] .tb .tb-sort{display:none!important}
+.tb .tb-sort[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+.sort-menu{min-width:15rem;max-height:calc(100vh - 5rem);overflow:auto}
+.sort-menu .vm-sep{height:1px;background:var(--line);margin:.3rem 0}`;
 const st=document.createElement('style');st.textContent=CSS;document.head.append(st);
 function sortIcon(){
  const ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');
@@ -34,7 +34,7 @@ function build(m){
 }
 function open(){
  if(menu){closeMenu();return;}
- const m=document.createElement('div');m.className='ctx-menu ctx2 view-menu';m.setAttribute('role','menu');
+ const m=document.createElement('div');m.className='ctx-menu ctx2 sort-menu';m.setAttribute('role','menu');
  build(m);m.style.left='0px';m.style.top='0px';document.body.append(m);menu=m;
  const r=btn.getBoundingClientRect(),w=m.offsetWidth;
  m.style.left=Math.max(8,Math.min(r.right-w,innerWidth-w-8))+'px';m.style.top=Math.max(8,r.bottom+4)+'px';
@@ -47,11 +47,11 @@ function sync(){
 function boot(){
  const search=document.querySelector('.tb button[aria-label="Hledat"]');
  if(!search)return false;
- btn=document.createElement('button');btn.type='button';btn.className='tb-ic tb-view';btn.append(sortIcon());
+ btn=document.createElement('button');btn.type='button';btn.className='tb-ic tb-sort';btn.append(sortIcon());
  btn.title='Zobrazení: seskupení a řazení';btn.setAttribute('aria-label','Zobrazení: seskupení a řazení');btn.setAttribute('aria-haspopup','menu');
  btn.onclick=e=>{e.stopPropagation();open();};
  search.before(btn);
- document.addEventListener('pointerdown',e=>{if(menu&&!menu.contains(e.target)&&!e.target.closest?.('.tb-view'))closeMenu();},true);
+ document.addEventListener('pointerdown',e=>{if(menu&&!menu.contains(e.target)&&!e.target.closest?.('.tb-sort'))closeMenu();},true);
  document.addEventListener('keydown',e=>{if(menu&&e.key==='Escape')closeMenu();});
  document.querySelector('.enkidu-layout nav')?.addEventListener('click',closeMenu,true);
  addEventListener('resize',closeMenu);

@@ -4,6 +4,7 @@ import './notes-ui.js';
 import './todo-ui.js';
 import './pdash.js';
 import './cal-timeline.js';
+import './cal-qy.js';
 import './dash-ui.js';
 import './view-menu.js';
 import './nav-today.js';
