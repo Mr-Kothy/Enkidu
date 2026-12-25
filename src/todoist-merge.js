@@ -51,7 +51,7 @@ const depthSort=(rows,id,parent)=>{
  return [...rows].sort((a,b)=>d(a)-d(b));
 };
 export function plan({local,links,remote,selected}){
- const out={projects:{createRemote:[],createLocal:[],link:[],renameLocal:[],renameRemote:[]},sections:{createRemote:[],createLocal:[],link:[],dupRemote:[],deleteLocal:[]},tasks:{createRemote:[],createLocal:[],updateLocal:[],updateRemote:[],touch:[],deleteLocal:[],deleteRemote:[],dropLink:[]},conflicts:0,warnings:[],skipped:0,autoLinked:0,maps:{}};
+ const out={projects:{createRemote:[],createLocal:[],link:[],renameLocal:[],renameRemote:[]},sections:{createRemote:[],createLocal:[],link:[],dupRemote:[],deleteLocal:[],deleteRemote:[]},tasks:{createRemote:[],createLocal:[],updateLocal:[],updateRemote:[],touch:[],deleteLocal:[],deleteRemote:[],dropLink:[]},conflicts:0,warnings:[],skipped:0,autoLinked:0,maps:{}};
  const sel=selected==='*'?null:new Set([...selected].map(lc)),inSel=n=>sel===null||sel.has(lc(n));
  const slots=local.slots||{};
  const lp=new Map(),rp=new Map(),ls=new Map(),tl=new Map(),tr=new Map(),projById=new Map(),secById=new Map();
@@ -128,8 +128,29 @@ export function plan({local,links,remote,selected}){
    else if(itemCount.get(d.id))out.warnings.push('V Todoistu je duplicitní sekce „'+d.name+'“ s úkoly – přesuň úkoly do jedné sekce a druhá se při další synchronizaci smaže.');
   }
  }
+ const delRemoteIds=new Set();
+ {
+  const liveBy=new Map(),itemsIn=new Set(),snapIn=new Set();
+  for(const s of remote.sections||[]){if(s.is_deleted||s.is_archived)continue;const pr=projById.get(s.project_id);if(pr===undefined)continue;const k=lc(pr)+SEP+lc(s.name);if(!liveBy.has(k))liveBy.set(k,[]);liveBy.get(k).push(s);}
+  for(const r of remote.items||[])if(r.section_id&&!r.is_deleted&&!r.checked)itemsIn.add(r.section_id);
+  for(const l of links.task||[]){const pl=l.snapshot&&l.snapshot.place;if(pl&&pl.section)snapIn.add(lc(pl.project||'')+SEP+lc(pl.section));}
+  let cand=[];
+  for(const [k,l] of ls){
+   const [pr,nm]=k.split(SEP),kk=lc(pr)+SEP+lc(nm);
+   if(!inSel(pr)||localSec.has(kk)||goneSec.has(kk)||!secById.has(l.todoist_id))continue;
+   const group=liveBy.get(kk)||[];
+   if(!group.length||snapIn.has(kk)||group.some(s=>itemsIn.has(s.id)))continue;
+   cand.push({k,pr,nm,group});
+  }
+  if(cand.length>5||(cand.length&&cand.length*2>ls.size)){out.warnings.push('Plánuje se smazání '+cand.length+' sekcí v Todoistu – přeskočeno z opatrnosti.');cand=[];}
+  for(const c of cand){
+   for(const s of c.group){out.sections.deleteRemote.push({todoistId:s.id,project:c.pr,name:c.nm});delRemoteIds.add(s.id);secById.delete(s.id);}
+   ls.delete(c.k);
+  }
+  out.sections.dupRemote=out.sections.dupRemote.filter(x=>!delRemoteIds.has(x.todoistId));
+ }
  (remote.sections||[]).forEach((s,idx)=>{
-  if(s.is_deleted||s.is_archived||secById.has(s.id)||dupSec.has(s.id))return;
+  if(s.is_deleted||s.is_archived||secById.has(s.id)||dupSec.has(s.id)||delRemoteIds.has(s.id))return;
   const pr=projById.get(s.project_id);
   if(pr===undefined||!inSel(pr))return;
   const loc=localSec.get(lc(pr)+SEP+lc(s.name));

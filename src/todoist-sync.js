@@ -76,7 +76,7 @@ export async function runSync({client,user,settings,mode='preview',force=false,q
  const T=p.tasks,limit=Math.max(10,Math.ceil(links.task.length*0.25));
  const blocked=!force&&(T.deleteRemote.length>limit||T.deleteLocal.length>limit)?{remote:T.deleteRemote.length,local:T.deleteLocal.length}:null;
  if(blocked){T.deleteRemote=[];T.deleteLocal=[];}
- const summary={projectsNew:p.projects.createLocal.length+p.projects.createRemote.length+p.projects.renameLocal.length+p.projects.renameRemote.length,sectionsNew:p.sections.createLocal.length+p.sections.createRemote.length+p.sections.deleteLocal.length,
+ const summary={projectsNew:p.projects.createLocal.length+p.projects.createRemote.length+p.projects.renameLocal.length+p.projects.renameRemote.length,sectionsNew:p.sections.createLocal.length+p.sections.createRemote.length+p.sections.deleteLocal.length+p.sections.deleteRemote.length,
   toTodoist:T.createRemote.length,fromTodoist:T.createLocal.length,updatedLocal:T.updateLocal.length,updatedRemote:T.updateRemote.length,deletedLocal:T.deleteLocal.length,deletedRemote:T.deleteRemote.length,
   conflicts:p.conflicts,matched:p.autoLinked,skipped:p.skipped,warnings:p.warnings,errors:[],full:!settings.syncToken,blocked};
  if(mode!=='apply')return {summary,syncToken:remote.sync_token};
@@ -90,6 +90,7 @@ export async function runSync({client,user,settings,mode='preview',force=false,q
  for(const x of p.projects.createRemote){const t=crypto.randomUUID();temp.p.set(x.name,t);const a={name:x.name};const par=x.parentName?pid(x.parentName):null;if(par)a.parent_id=par;cmd('project_add',a,t,{kind:'project',name:x.name});}
  for(const x of p.projects.renameRemote)cmd('project_update',{id:x.todoistId,name:x.name},null,{kind:'project',name:x.name});
  for(const x of p.sections.dupRemote)cmd('section_delete',{id:x.todoistId},null,{kind:'dupsec',id:x.todoistId});
+ for(const x of p.sections.deleteRemote)cmd('section_delete',{id:x.todoistId},null,{kind:'secdel',id:x.todoistId});
  for(const x of p.sections.createRemote){const proj=pid(x.project);if(!proj)continue;const t=crypto.randomUUID();temp.s.set(sectionKey(x.project,x.name),t);cmd('section_add',{name:x.name,project_id:proj},t,{kind:'section',project:x.project,name:x.name});}
  for(const x of T.createRemote){
   const n=x.norm,t=crypto.randomUUID(),a={content:n.title,priority:5-n.prio};
@@ -131,6 +132,10 @@ export async function runSync({client,user,settings,mode='preview',force=false,q
  for(const x of p.sections.link)lk('section',sectionKey(x.project,x.name),x.todoistId);
  for(const x of p.sections.createLocal){newSections.push({user_id:user.id,project:x.project,name:x.name,position:(x.order+1)*1024});lk('section',sectionKey(x.project,x.name),x.todoistId);}
  for(const x of p.sections.createRemote){const id=real(temp.s.get(sectionKey(x.project,x.name)));if(id)lk('section',sectionKey(x.project,x.name),id);}
+ for(const x of p.sections.deleteRemote){
+  if(isFailed({kind:'secdel',id:x.todoistId}))continue;
+  chk(await client.from('enkidu_todoist_links').delete().eq('user_id',user.id).eq('kind','section').eq('local_key',sectionKey(x.project,x.name)));
+ }
  for(const x of p.sections.deleteLocal){
   chk(await client.from('enkidu_sections').delete().eq('user_id',user.id).eq('project',x.project).eq('name',x.name));
   chk(await client.from('enkidu_todoist_links').delete().eq('user_id',user.id).eq('kind','section').eq('local_key',sectionKey(x.project,x.name)));
@@ -170,6 +175,6 @@ export async function runSync({client,user,settings,mode='preview',force=false,q
   if(!linkRows.some(r=>r.kind==='task'&&r.local_key===String(x.localId)))lk('task',String(x.localId),x.todoistId,snap(x.M));
  }
  if(linkRows.length)await up(client,'enkidu_todoist_links',linkRows,'user_id,kind,local_key');
- summary.dupSections=p.sections.dupRemote.length;summary.errors=errors;summary.changed=p.sections.deleteLocal.length+rows.length+newProjects.length+newSections.length+delIds.length;
+ summary.dupSections=p.sections.dupRemote.length;summary.errors=errors;summary.changed=p.sections.deleteLocal.length+p.sections.deleteRemote.length+rows.length+newProjects.length+newSections.length+delIds.length;
  return {summary,syncToken:blocked?(settings.syncToken||''):remote.sync_token};
 }
