@@ -17,7 +17,6 @@ import './notes-x.js';
 import './multi-select.js';
 import './history-nav.js';
 import './task-look.js';
-import './task-look2.js';
 import './fab-extra.js';
 import './mob-bar.js';
 const CSS=`html body .fab{width:3.8rem;height:3.8rem;inset-inline-end:2rem;bottom:2rem}
