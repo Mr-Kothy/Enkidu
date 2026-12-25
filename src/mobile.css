@@ -1,0 +1,7 @@
+html,body{overflow-x:clip;max-width:100%}
+@media(max-width:700px){
+.enkidu-layout,.enkidu-layout[data-collapsed]{grid-template-columns:minmax(0,1fr);max-width:100vw}
+html body .enkidu-layout main.notes-full{grid-template-columns:minmax(0,1fr)}
+.enkidu-layout main{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.enkidu-layout main img,.enkidu-layout main svg:not(.ic),.enkidu-layout main video{max-width:100%}
+}
