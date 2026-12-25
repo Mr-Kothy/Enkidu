@@ -59,3 +59,16 @@ html body .tb button.tb-cat[aria-current=page]{background:var(--accent);color:va
 html body .tb .tb-ic{width:2.6rem;height:2.6rem}
 html body .tb .tb-ic .ic{width:1.35rem;height:1.35rem}
 @media(max-width:700px){html:root{--tb:3.3rem}html body .tb button.tb-cat{width:2.6rem;height:2.6rem}html body .tb button.tb-cat .ic{width:1.4rem;height:1.4rem}}
+html body .cal-full .cal-side{padding:.4rem!important;width:min(20rem,calc(100vw - 1.5rem))}
+html body .cal-side h3{display:flex;align-items:center;gap:.5rem;padding:.55rem .65rem .4rem;font-size:.95rem;font-weight:650}
+html body .cal-side[data-today] h3::after{content:'dnes';font-size:.66rem;font-weight:650;text-transform:uppercase;letter-spacing:.05em;padding:.08rem .5rem;border-radius:99px;background:var(--accent);color:var(--bg)}
+html body .cal-side>.sub,html body .cal-side .cal-events h4,html body .cal-side .cal-add{display:none!important}
+html body .cal-side .cal-events{margin:0}
+html body .cal-side .ev-list{list-style:none;margin:0;padding:0}
+html body .cal-side .ev-item{padding:.4rem .65rem}
+html body .cal-side .cal-day{margin:0}
+html body .cal-side .cal-day li{border:0;padding:.4rem .65rem;border-radius:var(--r);align-items:center}
+html body .cal-side .cal-day li:hover{background:var(--side)}
+html body .cal-side .cal-day input[type=checkbox]{margin:0;width:1rem;height:1rem;accent-color:var(--accent)}
+html body .cal-side .cal-day .t:hover{color:var(--accent)}
+html body .cal-side:not(:has(.ev-item)):not(:has(.cal-day li))::after{content:'Nic v pl\00e1nu';display:block;padding:.2rem .65rem .7rem;color:var(--faint);font-size:.85rem}
