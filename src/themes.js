@@ -1,9 +1,23 @@
 const UI='enkidu-ui';
 const read=()=>{try{const v=JSON.parse(localStorage.getItem(UI)||'{}');return v&&typeof v==='object'?v:{};}catch{return {};}};
 const write=u=>{try{localStorage.setItem(UI,JSON.stringify(u));}catch{}};
+const TD=`html[data-theme=todoist]{--bg:light-dark(#ffffff,#1e1e1e);--ink:light-dark(#202020,#f5f5f5);--muted:light-dark(#666666,#a3a3a3);--side:light-dark(#fcfaf8,#282828);--card:light-dark(#ffffff,#2b2b2b);--line:light-dark(#ececec,#3b3b3b);--accent:light-dark(#dc4c3e,#e44332);--danger:light-dark(#d1453b,#ff7066);--ok:light-dark(#299438,#3eb157);--tagc:light-dark(#808080,#a3a3a3);--tag:light-dark(#246fe0,#5297ff);--tag-bg:light-dark(#f1f1f1,#363636)}
+html[data-theme=todoist] #tasks .task{--p:light-dark(#808080,#b8b8b8)}
+html[data-theme=todoist] #tasks .task[data-priority='1']{--p:light-dark(#d1453b,#ff7066)}
+html[data-theme=todoist] #tasks .task[data-priority='2']{--p:light-dark(#eb8909,#ff9a14)}
+html[data-theme=todoist] #tasks .task[data-priority='3']{--p:light-dark(#246fe0,#5297ff)}
+html[data-theme=todoist] .ic{stroke-width:1.5}
+html[data-theme=todoist] .fab,html[data-theme=todoist] .fab .ic{color:#fff}
+html[data-theme=todoist] .enkidu-layout nav button:hover{background:light-dark(#f0eeec,#333333)}
+html[data-theme=todoist] .enkidu-layout nav button[aria-current]{background:light-dark(#ffefe5,#3a2c29);color:light-dark(#dc4c3e,#ff7066)}
+html[data-theme=todoist] .enkidu-layout nav [data-drop=inbox] .ic{color:light-dark(#246fe0,#5297ff)}
+html[data-theme=todoist] .enkidu-layout nav [data-drop=today] .ic,html[data-theme=todoist] .enkidu-layout nav [data-drop=today] .ic-today{color:light-dark(#058527,#25b84c)}`;
+const tst=document.createElement('style');tst.textContent=TD;document.head.append(tst);
+const THEMES=['catppuccin','todoist'];
 function apply(u){
  const r=document.documentElement;
  if(u.theme==='catppuccin'){r.dataset.theme='catppuccin';if(u.flavor)r.dataset.flavor=u.flavor;else delete r.dataset.flavor;}
+ else if(u.theme==='todoist'){r.dataset.theme='todoist';delete r.dataset.flavor;}
  else{delete r.dataset.theme;delete r.dataset.flavor;}
 }
 apply(read());
@@ -21,8 +35,9 @@ function build(){
  if(!pane||!first||pane.dataset.themed)return false;
  pane.dataset.themed='1';
  const u0=read();
- const themeRow=row('Barevné téma',[['Výchozí',''],['Catppuccin','catppuccin']],u0.theme==='catppuccin'?'catppuccin':'',v=>{
-  const u=read();if(v)u.theme=v;else{delete u.theme;delete u.flavor;}write(u);apply(u);sync();
+ const themeRow=row('Barevné téma',[['Výchozí',''],['Catppuccin','catppuccin'],['Todoist','todoist']],THEMES.includes(u0.theme)?u0.theme:'',v=>{
+  const u=read(),was=u.theme;if(v)u.theme=v;else{delete u.theme;delete u.flavor;}write(u);apply(u);sync();
+  if(v==='todoist'||was==='todoist')location.reload();
  });
  const flavorRow=row('Tmavá varianta',[['Mocha','mocha'],['Macchiato','macchiato'],['Frappé','frappe']],u0.flavor||'mocha',v=>{
   const u=read();u.flavor=v;write(u);apply(u);

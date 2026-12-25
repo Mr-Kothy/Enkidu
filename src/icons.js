@@ -61,9 +61,20 @@ paw:'<circle cx="7" cy="10" r="1.8"/><circle cx="11" cy="6.5" r="1.8"/><circle c
 flame:'<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>',
 sprout:'<path d="M12 21v-8M12 13c0-4-3-6-7-6 0 4 3 6 7 6zM12 15c0-3 2-5 6-5 0 3-2 5-6 5z"/>'
 };
+const TP={
+inbox:'<path d="M4 13l2.2-6.6A2 2 0 0 1 8.1 5h7.8a2 2 0 0 1 1.9 1.4L20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 13h4.5a1 1 0 0 1 1 .8 2.5 2.5 0 0 0 5 0 1 1 0 0 1 1-.8H20"/>',
+today:'<rect x="3.5" y="4.5" width="17" height="16" rx="3"/><path d="M3.5 9.5h17M8 3v3M16 3v3"/><circle cx="12" cy="15" r="1.4" fill="currentColor"/>',
+upcoming:'<rect x="3.5" y="4.5" width="17" height="16" rx="3"/><path d="M3.5 9.5h17M8 3v3M16 3v3M8 13.5h.01M12 13.5h.01M16 13.5h.01M8 17h.01M12 17h.01"/>',
+done:'<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.4 2.4 4.6-5"/>',
+tag:'<path d="M3.5 12.2V5.5a2 2 0 0 1 2-2h6.7a2 2 0 0 1 1.4.6l7 7a2 2 0 0 1 0 2.8l-6.2 6.2a2 2 0 0 1-2.8 0l-7-7a2 2 0 0 1-.6-1.4z"/><circle cx="8" cy="8" r="1.2"/>',
+filter:'<path d="M4 5.5h16l-6 7v5.5l-4 2v-7.5z"/>',
+plus:'<path d="M12 5.5v13M5.5 12h13"/>',
+flag:'<path d="M5.5 21V4.5M5.5 4.5h11.5l-2 3.7 2 3.8H5.5"/>'
+};
 export const PROJECT_ICONS=['hash','home','briefcase','book','cart','plane','bulb','target','heart','receipt','car','gamepad','wrench','phone','grad','dumbbell','utensils','leaf','star','folder','coffee','sun','drop','moon','bed','spark','music','bike','apple','smile','clock','pill','camera','mountain','paw','flame','sprout','check','repeat'];
 export const LEGACY_ICONS={'\u{1F3E0}':'home','\u{1F4BC}':'briefcase','\u{1F4DA}':'book','\u{1F6D2}':'cart','\u2708\uFE0F':'plane','\u{1F4A1}':'bulb','\u{1F3AF}':'target','\u2764\uFE0F':'heart','\u{1F9FE}':'receipt','\u{1F697}':'car','\u{1F3AE}':'gamepad','\u{1F6E0}\uFE0F':'wrench','\u{1F4DE}':'phone','\u{1F393}':'grad','\u{1F4AA}':'dumbbell','\u{1F37D}\uFE0F':'utensils','\u{1F331}':'leaf','\u2B50':'star','\u{1F4C1}':'folder','\u2615':'coffee'};
 const HABIT_EMOJI={'\u2705':'check','\u{1F4A7}':'drop','\u{1F3C3}':'bike','\u{1F4DA}':'book','\u{1F9D8}':'sprout','\u{1F634}':'bed','\u{1F957}':'apple','\u{1F4AA}':'dumbbell','\u{1FAA5}':'spark','\u270D':'pencil','\u{1F3B8}':'music','\u{1F9F9}':'wrench','\u{1F525}':'flame','\u{1F31F}':'star'};
 export const habitIcon=e=>{const s=String(e||'').trim();if(Object.prototype.hasOwnProperty.call(P,s))return s;const t=s.replace(/\uFE0F/g,'');return HABIT_EMOJI[s]||HABIT_EMOJI[t]||LEGACY_ICONS[s]||'check';};
-export const icon=name=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${P[name]||P.hash}</svg>`;
+const pick=name=>(document.documentElement.dataset.theme==='todoist'&&TP[name])||P[name]||P.hash;
+export const icon=name=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${pick(name)}</svg>`;
 export function iconNode(name){const t=document.createElement('template');t.innerHTML=icon(name);return t.content.firstChild;}
