@@ -62,7 +62,7 @@ export async function runSync({client,user,settings,mode='preview',force=false,q
  const known=new Set([...links.section.map(l=>l.todoist_id),...(remote.sections||[]).map(x=>x.id)]);
  const lkeys=new Set(links.section.map(l=>l.local_key));
  const unlinkedLocal=[...(local.sections||[]).map(x=>[x.project||'',x.name]),...local.tasks.filter(t=>t.section).map(t=>[t.project||'',t.section])].some(([pr,n])=>n&&!lkeys.has(sectionKey(pr,n)));
- if(remote.full_sync!==true&&(unlinkedLocal||(remote.items||[]).some(i=>i.section_id&&!i.is_deleted&&!known.has(i.section_id)))){
+ if(remote.full_sync!==true&&(unlinkedLocal||(remote.sections||[]).some(x=>x.is_deleted&&known.has(x.id))||(remote.items||[]).some(i=>i.section_id&&!i.is_deleted&&!known.has(i.section_id)))){
   const more=await todoist(settings.token,{sync_token:'*',resource_types:JSON.stringify(['sections'])},f);
   const have=new Set((remote.sections||[]).map(x=>x.id));
   remote.sections=[...(remote.sections||[]),...(more.sections||[]).filter(x=>!have.has(x.id)&&!x.is_deleted&&!x.is_archived)];
@@ -76,7 +76,7 @@ export async function runSync({client,user,settings,mode='preview',force=false,q
  const T=p.tasks,limit=Math.max(10,Math.ceil(links.task.length*0.25));
  const blocked=!force&&(T.deleteRemote.length>limit||T.deleteLocal.length>limit)?{remote:T.deleteRemote.length,local:T.deleteLocal.length}:null;
  if(blocked){T.deleteRemote=[];T.deleteLocal=[];}
- const summary={projectsNew:p.projects.createLocal.length+p.projects.createRemote.length+p.projects.renameLocal.length+p.projects.renameRemote.length,sectionsNew:p.sections.createLocal.length+p.sections.createRemote.length,
+ const summary={projectsNew:p.projects.createLocal.length+p.projects.createRemote.length+p.projects.renameLocal.length+p.projects.renameRemote.length,sectionsNew:p.sections.createLocal.length+p.sections.createRemote.length+p.sections.deleteLocal.length,
   toTodoist:T.createRemote.length,fromTodoist:T.createLocal.length,updatedLocal:T.updateLocal.length,updatedRemote:T.updateRemote.length,deletedLocal:T.deleteLocal.length,deletedRemote:T.deleteRemote.length,
   conflicts:p.conflicts,matched:p.autoLinked,skipped:p.skipped,warnings:p.warnings,errors:[],full:!settings.syncToken,blocked};
  if(mode!=='apply')return {summary,syncToken:remote.sync_token};
@@ -131,6 +131,10 @@ export async function runSync({client,user,settings,mode='preview',force=false,q
  for(const x of p.sections.link)lk('section',sectionKey(x.project,x.name),x.todoistId);
  for(const x of p.sections.createLocal){newSections.push({user_id:user.id,project:x.project,name:x.name,position:(x.order+1)*1024});lk('section',sectionKey(x.project,x.name),x.todoistId);}
  for(const x of p.sections.createRemote){const id=real(temp.s.get(sectionKey(x.project,x.name)));if(id)lk('section',sectionKey(x.project,x.name),id);}
+ for(const x of p.sections.deleteLocal){
+  chk(await client.from('enkidu_sections').delete().eq('user_id',user.id).eq('project',x.project).eq('name',x.name));
+  chk(await client.from('enkidu_todoist_links').delete().eq('user_id',user.id).eq('kind','section').eq('local_key',sectionKey(x.project,x.name)));
+ }
  if(newProjects.length)await up(client,'enkidu_projects',newProjects,'user_id,name');
  if(newSections.length)await up(client,'enkidu_sections',newSections,'user_id,project,name');
  const byRemote=new Map(links.task.map(l=>[l.todoist_id,String(l.local_key)]));
@@ -166,6 +170,6 @@ export async function runSync({client,user,settings,mode='preview',force=false,q
   if(!linkRows.some(r=>r.kind==='task'&&r.local_key===String(x.localId)))lk('task',String(x.localId),x.todoistId,snap(x.M));
  }
  if(linkRows.length)await up(client,'enkidu_todoist_links',linkRows,'user_id,kind,local_key');
- summary.dupSections=p.sections.dupRemote.length;summary.errors=errors;summary.changed=rows.length+newProjects.length+newSections.length+delIds.length;
+ summary.dupSections=p.sections.dupRemote.length;summary.errors=errors;summary.changed=p.sections.deleteLocal.length+rows.length+newProjects.length+newSections.length+delIds.length;
  return {summary,syncToken:blocked?(settings.syncToken||''):remote.sync_token};
 }

@@ -51,7 +51,7 @@ const depthSort=(rows,id,parent)=>{
  return [...rows].sort((a,b)=>d(a)-d(b));
 };
 export function plan({local,links,remote,selected}){
- const out={projects:{createRemote:[],createLocal:[],link:[],renameLocal:[],renameRemote:[]},sections:{createRemote:[],createLocal:[],link:[],dupRemote:[]},tasks:{createRemote:[],createLocal:[],updateLocal:[],updateRemote:[],touch:[],deleteLocal:[],deleteRemote:[],dropLink:[]},conflicts:0,warnings:[],skipped:0,autoLinked:0,maps:{}};
+ const out={projects:{createRemote:[],createLocal:[],link:[],renameLocal:[],renameRemote:[]},sections:{createRemote:[],createLocal:[],link:[],dupRemote:[],deleteLocal:[]},tasks:{createRemote:[],createLocal:[],updateLocal:[],updateRemote:[],touch:[],deleteLocal:[],deleteRemote:[],dropLink:[]},conflicts:0,warnings:[],skipped:0,autoLinked:0,maps:{}};
  const sel=selected==='*'?null:new Set([...selected].map(lc)),inSel=n=>sel===null||sel.has(lc(n));
  const slots=local.slots||{};
  const lp=new Map(),rp=new Map(),ls=new Map(),tl=new Map(),tr=new Map(),projById=new Map(),secById=new Map();
@@ -92,14 +92,22 @@ export function plan({local,links,remote,selected}){
   out.projects.createRemote.push({name,parentName:par&&inSel(par)?par:null});
  }
  out.projects.createRemote=depthSort(out.projects.createRemote,x=>x.name,x=>x.parentName);
- const localSec=new Map();
+ const localSec=new Map(),goneSec=new Set();
  const addSec=(p,n)=>{if(!n)return;localSec.set(lc(p)+SEP+lc(n),{project:p,name:n});};
  for(const s of local.sections||[])addSec(s.project||'',s.name);
  for(const t of local.tasks||[])addSec(t.project||'',t.section);
- if(remote.full_sync===true){
-  const live=new Set((remote.sections||[]).filter(s=>!s.is_deleted&&!s.is_archived).map(s=>s.id));
-  for(const [k,l] of [...ls])if(!live.has(l.todoist_id)){ls.delete(k);secById.delete(l.todoist_id);}
+ {
+  const liveSecs=(remote.sections||[]).filter(s=>!s.is_deleted&&!s.is_archived),live=new Set(liveSecs.map(s=>s.id));
+  const liveNames=new Set(liveSecs.map(s=>{const pr=projById.get(s.project_id);return pr===undefined?'':lc(pr)+SEP+lc(s.name);}));
+  const delIds=new Set((remote.sections||[]).filter(s=>s.is_deleted||s.is_archived).map(s=>s.id));
+  for(const [k,l] of [...ls]){
+   if(!(remote.full_sync===true?!live.has(l.todoist_id):delIds.has(l.todoist_id)))continue;
+   ls.delete(k);secById.delete(l.todoist_id);
+   const [pr,nm]=k.split(SEP),lk2=lc(pr)+SEP+lc(nm);
+   if(!liveNames.has(lk2)&&inSel(pr)){out.sections.deleteLocal.push({project:pr,name:nm});goneSec.add(lk2);}
+  }
  }
+ for(const g of goneSec)localSec.delete(g);
  const linkedS=new Set(ls.keys());
  const secGroups=new Map(),itemCount=new Map(),dupSec=new Set();
  for(const r of remote.items||[])if(r.section_id&&!r.is_deleted&&!r.checked)itemCount.set(r.section_id,(itemCount.get(r.section_id)||0)+1);
