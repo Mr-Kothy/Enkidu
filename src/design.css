@@ -11,20 +11,15 @@ html body .ctx-menu,html body .ov-menu{font-size:var(--fs-md)}
 html body .ctx-menu h3{font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.06em;color:var(--faint)}
 html body .ov-menu{border-radius:var(--r-lg);padding:.3rem;box-shadow:0 10px 30px rgb(0 0 0/.28)}
 html body .ov-menu button,html body .ov-menu label{padding:.45rem .6rem}
-html body .count,html body .enkidu-layout nav .count,html body #tasks .section-head .count,html body kbd,html body .view-sub,html body .hint,html body small,html body #tasks .meta,html body #tasks .tags,html body .ds-sub,html body .ds-empty,html body .ds-row .tm,html body .ds-row small,html body .ds-task .tm,html body .ds-task .mt,html body .ds-note small,html body .ds-tl-head,html body .ds-tl-lb,html body .sr-item small,html body .sr-foot,html body .wx-d,html body .wx-f,html body .wx-h span,html body .ds-hab .pr,html body .tb-date{color:var(--faint)}
+html body .count,html body .enkidu-layout nav .count,html body #tasks .section-head .count,html body kbd,html body .view-sub,html body .hint,html body small,html body #tasks .meta,html body #tasks .tags,html body .ds-sub,html body .ds-empty,html body .ds-row .tm,html body .ds-row small,html body .ds-note small,html body .ds-tl-head,html body .ds-tl-lb,html body .sr-item small,html body .sr-foot,html body .wx-d,html body .wx-f,html body .wx-h span,html body .ds-hab .pr,html body .tb-date{color:var(--faint)}
+html body #tasks .meta .tag,html body #tasks .tags .tag{color:var(--faint)!important}
 html body #tasks .meta .due[data-state=overdue]{color:var(--danger)}
 html body #tasks .meta .due[data-state=today]{color:var(--ink)}
 html body .enkidu-layout nav .ico,html body .enkidu-layout nav>button.cal-tab .ico{color:var(--muted)!important}
 html body .enkidu-layout nav button[aria-current] .ico{color:inherit!important}
 html body h1 .title-icon:not([aria-pressed=true]){color:var(--muted)!important}
-html body #tasks .meta .tag,html body #tasks .tags .tag,html body #tasks .meta .proj,html body #tasks .meta .ic,html body #tasks .tags .ic,html body .ds-task .pj,html body .ds-task .tg{color:var(--faint)!important}
 html body .sum-search,html body .nav-rail,html body .rail-btn,html body .cal-full .cal-bar .cal-search,html body .enkidu-layout nav>button.nav-search{display:none!important}
 html body .emo{filter:grayscale(1);opacity:.9}
-html body .ds-task{--pc:#8a8f98;border-inline-start:0;padding-inline-start:.6rem;background:color-mix(in srgb,var(--pc) 10%,transparent)}
-html body .ds-task[data-p='4']{background:transparent}
-html body .ds-task input[type=checkbox]{appearance:none;-webkit-appearance:none;width:1.2rem;height:1.2rem;margin:.1rem 0 0;padding:0;border-radius:50%;border:2px solid var(--pc);background:color-mix(in srgb,var(--pc) 14%,transparent);cursor:pointer}
-html body .ds-task input[type=checkbox]:hover{background:color-mix(in srgb,var(--pc) 28%,transparent)}
-html body .ds-task input[type=checkbox]:checked{background:var(--pc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E") center/80% no-repeat}
 html body .sel-native{display:none!important}
 html body .sel-btn{display:inline-flex;align-items:center;justify-content:space-between;gap:.5rem;min-width:8rem;text-align:start;border:1px solid var(--line)!important;border-radius:var(--r);background:var(--bg);color:var(--ink);padding:.45rem .6rem;font:inherit;min-height:var(--ctl,2rem)}
 html body dialog .sel-btn,html body form .sel-btn{display:flex;width:100%}
