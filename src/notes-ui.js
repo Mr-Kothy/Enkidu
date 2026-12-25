@@ -89,6 +89,39 @@ if(search){
  b.onclick=()=>{on=!on;try{localStorage.setItem('enkidu-ntfmt',on?'1':'0');}catch{}apply();};
  search.before(b);
 }
+const pad2=x=>String(x).padStart(2,'0');
+const dayK=()=>{const d=new Date();return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());};
+const btnOf=row=>row.querySelector(':scope>button:not(.fold-toggle):not(.more-btn)');
+function setCount(btn,n){let c=btn.querySelector(':scope>.count');if(n){if(!c){c=document.createElement('span');c.className='count';btn.append(c);}c.textContent=String(n);}else c?.remove();}
+let notesMode=false;
+const modeStore=()=>body.dataset.journal==='open'?getJournal():body.dataset.notes==='open'?getNotes():null;
+function todoCounts(){
+ const a=window.enkidu;if(!a?.tasks||!nav)return;
+ const ts=a.tasks(),td=dayK(),open=ts.filter(t=>!t.done);
+ const set={'Nadch\u00e1zej\u00edc\u00ed':open.filter(t=>t.day&&t.day>td).length,'Hotov\u00e9':ts.filter(t=>t.done).length,'V\u0161e':ts.length};
+ for(const b of nav.querySelectorAll(':scope>button')){const nm=b.querySelector('.name')?.textContent;if(nm&&nm in set)setCount(b,set[nm]);}
+}
+function syncCounts(){
+ if(!nav)return;
+ const data=modeStore();
+ if(!data){
+  if(notesMode){notesMode=false;window.enkidu?.reload?.();return;}
+  todoCounts();return;
+ }
+ notesMode=true;
+ const pr=new Map(),tg=[];let inbox=0;
+ for(const n of Object.values(data)){if(!n||n.d)continue;if(n.pr)pr.set(n.pr,(pr.get(n.pr)||0)+1);else inbox++;tg.push(tagsOf(n.b));}
+ for(const row of nav.querySelectorAll('[data-ctx=project]')){const b=btnOf(row);if(b)setCount(b,pr.get(row.dataset.name)||0);}
+ for(const row of nav.querySelectorAll('[data-ctx=label]')){const name=String(row.dataset.name).replace(/^@/,''),b=btnOf(row);if(b)setCount(b,tg.filter(ts=>ts.some(t=>t===name||t.startsWith(name+'/'))).length);}
+ const inb=nav.querySelector(':scope>button[data-drop=inbox]');if(inb)setCount(inb,inbox);
+ for(const b of nav.querySelectorAll(':scope>button')){const nm=b.querySelector('.name')?.textContent;if(['Dnes','Dal\u0161\u00ed t\u00fdden','Nadch\u00e1zej\u00edc\u00ed','Hotov\u00e9','V\u0161e'].includes(nm))setCount(b,0);}
+}
+if(nav){
+ new MutationObserver(syncCounts).observe(nav,{childList:true});
+ new MutationObserver(syncCounts).observe(body,{attributes:true,attributeFilter:['data-notes','data-journal']});
+ setTimeout(syncCounts,800);
+}
+let ct=0;
 let menu=null;
 const closeMenu=()=>{menu?.remove();menu=null;};
 function refreshPane(store){[...nav.children].find(c=>c.matches?.('button')&&c.querySelector('.name')?.textContent===store.tab)?.click();}
@@ -137,6 +170,7 @@ const origSet=Storage.prototype.setItem;
 Storage.prototype.setItem=function(k,v){
  origSet.call(this,k,v);
  if(this===localStorage&&(k==='enkidu-notes'||k==='enkidu-journal')){
+  clearTimeout(ct);ct=setTimeout(syncCounts,250);
   clearTimeout(tt);tt=setTimeout(()=>{const s=allTags().join('\n');if(s!==lastSig){lastSig=s;window.enkidu?.reload?.();}},700);
  }
 };

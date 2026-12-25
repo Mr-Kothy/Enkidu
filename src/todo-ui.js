@@ -17,6 +17,7 @@ html body #tasks .tag.tui-tag:hover,html body #tasks .tag.tui-tag:focus-visible{
 html body #tasks .tag.tui-tag .ic{color:var(--tc)}
 .ds-row{grid-template-columns:.22rem minmax(0,1fr) auto}
 .ds-row .bar{order:1}.ds-row .t{order:2}.ds-row .tm{order:3;justify-self:end;text-align:end;white-space:nowrap}
+.ev-date{color:var(--faint,var(--muted));font-size:.82em;opacity:.8;font-variant-numeric:tabular-nums}
 .ev-item.compact{grid-template-columns:.25rem minmax(0,1fr) auto}
 .ev-item.compact .tm.ev-when{justify-self:end;white-space:nowrap;font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .tui-menu{min-width:14rem}
@@ -59,7 +60,7 @@ function shell(title){
  return m;
 }
 const navBtn=name=>[...nav.children].find(c=>c.matches?.('button')&&c.querySelector('.name')?.textContent===name);
-const refreshDash=()=>{if(document.body.dataset.dashboard==='open')navBtn('Dashboard')?.click();};
+const refreshDash=()=>{const pd=window.enkiduProjectDash;if(pd?.isOpen()){pd.render();return;}if(document.body.dataset.dashboard==='open')navBtn('Dashboard')?.click();};
 const done=msg=>async()=>{await api().reload();api().say(msg);refreshDash();};
 function btn(m,label,icon,fn,hint,danger){
  const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');
@@ -118,7 +119,7 @@ function activate(c){
  else if(c.classList.contains('rec'))recMenu(c,t);
  else if(c.classList.contains('dl'))dlMenu(c,t);
  else if(c.classList.contains('tag'))goLabel(c.textContent.trim());
- else if(c.classList.contains('proj')){if(t.project)goProject(t.project);}
+ else if(c.classList.contains('proj')){if(t.project){if(document.body.dataset.dashboard==='open'&&window.enkiduProjectDash?.open(t.project)){}else goProject(t.project);}}
  else if(c.classList.contains('sub')){
   const txt=c.textContent.trim();
   if(/^\d+\/\d+$/.test(txt))api().openDetail(t);
@@ -142,22 +143,27 @@ document.addEventListener('keydown',e=>{if(menu&&e.key==='Escape')closeMenu();})
 addEventListener('resize',closeMenu);
 document.addEventListener('scroll',e=>{if(menu&&!menu.contains(e.target))closeMenu();},true);
 const hm=d=>new Intl.DateTimeFormat('cs-CZ',{hour:'2-digit',minute:'2-digit'}).format(d);
-const dm=d=>d.getDate()+'. '+(d.getMonth()+1)+'.';
 const lastDate=o=>new Date(Math.max(o.start.getTime(),o.end.getTime()-1));
 const isMulti=o=>keyOf(o.start)!==keyOf(lastDate(o));
-function evText(o){
+const cy=new Date().getFullYear();
+const dfmt=d=>d.getDate()+'.'+(d.getMonth()+1)+'.'+(d.getFullYear()!==cy?d.getFullYear():'');
+const dateSpan=t=>{const s=document.createElement('span');s.className='ev-date';s.textContent=t;return s;};
+function evNode(o){
+ const f=document.createDocumentFragment();
  if(isMulti(o)){
   const l=lastDate(o);
-  return o.allDay?wkF.format(o.start)+' '+dm(o.start)+' \u2013 '+wkF.format(l)+' '+dm(l):wkF.format(o.start)+' '+dm(o.start)+' '+hm(o.start)+' \u2013 '+wkF.format(o.end)+' '+dm(o.end)+' '+hm(o.end);
+  if(o.allDay)f.append(dateSpan(dfmt(o.start)+'\u2013'+dfmt(l)));
+  else f.append(dateSpan(dfmt(o.start)),' '+hm(o.start)+' \u2013 ',dateSpan(dfmt(o.end)),' '+hm(o.end));
+  return f;
  }
- if(o.allDay)return 'cel\u00fd den';
- return hm(o.start)+(o.end>o.start?' \u2013 '+hm(o.end):'');
+ f.append(o.allDay?'cel\u00fd den':hm(o.start)+(o.end>o.start?' \u2013 '+hm(o.end):''));
+ return f;
 }
 function fillEvents(items,events){
  if(!items.length||items.length!==events.length)return;
  items.forEach((el,i)=>{
   if(el.querySelector(':scope>.ev-when'))return;
-  const s=document.createElement('span');s.className='tm ev-when';s.textContent=evText(events[i]);el.append(s);
+  const s=document.createElement('span');s.className='tm ev-when';s.append(evNode(events[i]));el.append(s);
  });
 }
 function decorateEvents(){
@@ -186,7 +192,7 @@ function decorateDash(){
   r.dataset.evx='1';
   const title=r.querySelector('.t')?.firstChild?.textContent?.trim();
   const o=all.find(x=>x.title===title&&isMulti(x));
-  if(o)r.querySelector('.tm').textContent=evText(o);
+  if(o)r.querySelector('.tm').replaceChildren(evNode(o));
  }
 }
 setInterval(()=>{decorateEvents();decorateDash();},800);decorateEvents();
