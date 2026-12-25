@@ -3,21 +3,55 @@ main.cal-full .wk-scroll>.wk-sticky,main.cal-full .wk-scroll>.wk-body{min-width:
 main.cal-full .wk-cols{grid-template-columns:repeat(var(--wk-n,7),minmax(var(--wk-colw,9.5rem),1fr))}
 main.cal-full .wk-row>div:first-child,main.cal-full .wk-body>.wk-gut{position:sticky;left:0;z-index:5;background:var(--bg)}`;
 const st=document.createElement('style');st.textContent=CSS;document.head.append(st);
-let lastFirst='',lastLeft=0;
+let lastFirst='',lastLeft=0,pending=0,busy=false,wantKey='',emitT=0,busyT=0;
 function setup(){
- const root=document.querySelector('main.cal-full .cal-week');
- if(!root)return false;
- root.addEventListener('scroll',e=>{if(e.target.classList?.contains('wk-scroll'))lastLeft=e.target.scrollLeft;},true);
+ const pane=document.querySelector('main.cal-full'),root=pane?.querySelector('.cal-week'),body=pane?.querySelector('.cal-body');
+ if(!(pane&&root&&body))return false;
+ const nb=n=>pane.querySelector('.cal-nav [data-shift="'+n+'"]');
+ const weekMode=()=>body.dataset.mode==='week'&&!root.classList.contains('day-mode');
+ const dhs=()=>[...root.querySelectorAll('.wk-dh')];
+ const colW=()=>root.querySelector('.wk-dh')?.offsetWidth||152;
+ const release=()=>{busy=false;clearTimeout(busyT);};
+ const emitView=()=>{
+  clearTimeout(emitT);
+  emitT=setTimeout(()=>{
+   if(!weekMode())return;
+   const d=dhs(),w=colW(),k=d[Math.max(0,Math.min(d.length-1,Math.round(lastLeft/w)))]?.dataset.day;
+   if(k)document.dispatchEvent(new CustomEvent('enkidu:cal-view',{detail:{key:k}}));
+  },220);
+ };
+ const toKey=(key,smooth)=>{
+  const sc=root.querySelector('.wk-scroll'),d=dhs(),i=d.findIndex(x=>x.dataset.day===key);
+  if(!sc||i<0)return false;
+  sc.scrollTo({left:i*colW(),behavior:smooth?'smooth':'auto'});return true;
+ };
+ root.addEventListener('scroll',e=>{
+  const sc=e.target;if(!sc.classList?.contains('wk-scroll'))return;
+  lastLeft=sc.scrollLeft;
+  if(!weekMode()||busy||pending||wantKey)return;
+  const n=dhs().length;if(n<14)return;
+  const i=lastLeft/colW();
+  if(i<5&&nb(-1)){busy=true;pending=7;clearTimeout(busyT);busyT=setTimeout(release,600);nb(-1).click();}
+  else if(i>n-12&&nb(1)){busy=true;pending=-7;clearTimeout(busyT);busyT=setTimeout(release,600);nb(1).click();}
+  else emitView();
+ },true);
  new MutationObserver(()=>{
-  const sc=root.querySelector('.wk-scroll');if(!sc)return;
-  const first=root.querySelector('.wk-dh')?.dataset.day||'';
-  if(first===lastFirst){sc.scrollLeft=lastLeft;return;}
-  lastFirst=first;
-  const t=root.querySelector('.wk-dh[data-today]')||root.querySelector('.wk-dh[data-selected]');
-  if(!t){sc.scrollLeft=0;lastLeft=0;return;}
-  const target=t.getBoundingClientRect().left-sc.getBoundingClientRect().left+sc.scrollLeft-(sc.clientWidth-t.offsetWidth)/2;
-  sc.scrollLeft=Math.max(0,target);lastLeft=sc.scrollLeft;
+  if(!weekMode())return;
+  const sc=root.querySelector('.wk-scroll'),d=dhs();
+  if(!sc||d.length<14)return;
+  const w=d[0].offsetWidth,first=d[0].dataset.day;
+  if(pending){sc.scrollLeft=lastLeft+pending*w;pending=0;lastLeft=sc.scrollLeft;lastFirst=first;release();emitView();return;}
+  if(wantKey){const i=d.findIndex(x=>x.dataset.day===wantKey);if(i>=0)sc.scrollLeft=i*w;wantKey='';lastLeft=sc.scrollLeft;lastFirst=first;emitView();return;}
+  if(first!==lastFirst){
+   lastFirst=first;wantKey=first;
+   const p=nb(-1);if(p){p.click();p.click();}else wantKey='';
+   return;
+  }
+  sc.scrollLeft=lastLeft;
  }).observe(root,{childList:true});
+ const goto=e=>{const k=e.detail?.key;if(!k||!weekMode())return;setTimeout(()=>toKey(k,true),280);};
+ document.addEventListener('enkidu:minical-view',goto);
+ document.addEventListener('enkidu:cal-goto',goto);
  return true;
 }
 let tries=0;

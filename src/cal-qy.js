@@ -36,12 +36,12 @@ function boot(){
  const pane=document.querySelector('main.cal-full'),body=pane?.querySelector('.cal-body'),wk=pane?.querySelector('.cal-week'),seg=pane?.querySelector('.cal-seg');
  if(!(pane&&body&&wk&&seg))return false;
  if(window.__calQy)return true;window.__calQy=1;
- seg.querySelectorAll('[data-qy]').forEach(x=>x.remove());pane.querySelectorAll('.cal-qy').forEach(x=>x.remove());
+ pane.querySelectorAll('.cal-qy').forEach(x=>x.remove());{const seen=new Set();for(const b of [...seg.querySelectorAll('button')]){const k=b.textContent.trim();if(seen.has(k))b.remove();else seen.add(k);}}
  const st=document.createElement('style');st.textContent=CSS;document.head.append(st);
  const root=el('div','cal-qy');wk.after(root);
  let mode=null,anchor=new Date(),goKey='';
  const proto=seg.querySelector('button');
- const mk=(label,m)=>{const b=proto.cloneNode(false);b.textContent=label;b.removeAttribute('title');b.disabled=false;b.setAttribute('aria-pressed','false');b.dataset.qy=m;b.onclick=e=>{e.stopPropagation();e.preventDefault();enter(m);};seg.append(b);return b;};
+ const mk=(label,m)=>{const b=[...seg.querySelectorAll('button')].find(x=>x.textContent.trim()===label)||proto.cloneNode(false);b.textContent=label;b.removeAttribute('title');b.disabled=false;b.setAttribute('aria-pressed','false');b.dataset.qy=m;b.onclick=e=>{e.stopPropagation();e.preventDefault();enter(m);};if(!b.isConnected)seg.append(b);return b;};
  const bq=mk('Čtvrtletí','quarter'),by=mk('Rok','year');
  const segBy=re=>[...seg.querySelectorAll('button')].find(b=>re.test(b.textContent));
  const selKey=()=>pane.querySelector('.cal-cell[data-selected]')?.dataset.day||K(new Date());

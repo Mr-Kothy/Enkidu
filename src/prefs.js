@@ -78,7 +78,7 @@ export function getCalView(){
  const v=read(CV),n=(x,a,b,d)=>{x=Number(x);return Number.isFinite(x)?Math.min(b,Math.max(a,Math.round(x))):d;};
  const start=n(v.start,0,23,CVD.start),end=n(v.end,start+1,24,CVD.end),only=v.only===undefined?CVD.only:!!v.only;
  const legacy=[6,8,10,12,14].includes(Number(v.hours))?Number(v.hours):0;
- return {days:v.days===5?5:7,from:v.from==='today'?'today':'week',start,end,only,hours:v.fit===false?legacy:(only?end-start:24),dur:[15,30,45,60,90,120].includes(Number(v.dur))?Number(v.dur):CVD.dur,weeks:[3,4,5,6,7,8].includes(Number(v.weeks))?Number(v.weeks):CVD.weeks};
+ return {days:v.fit===false?(v.days===5?5:7):42,from:v.from==='today'?'today':'week',start,end,only,hours:v.fit===false?legacy:(only?end-start:24),dur:[15,30,45,60,90,120].includes(Number(v.dur))?Number(v.dur):CVD.dur,weeks:[3,4,5,6,7,8].includes(Number(v.weeks))?Number(v.weeks):CVD.weeks};
 }
 export function setCalView(patch){write(CV,{...getCalView(),...patch});document.dispatchEvent(new CustomEvent('enkidu:calview'));}
 export async function bindCloud(api){
