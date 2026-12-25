@@ -8,8 +8,8 @@ const PRIO=['#d1453b','#eb8909','#246fe0'];
 const taskColor=t=>{for(const x of t.tags||[]){const c=getColor('t',String(x).replace(/^@/,'').trim());if(c)return c;}return (t.tags||[]).length?'var(--tagc)':(PRIO[(t.priority??4)-1]||'var(--muted)');};
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;};
 const CSS=`.cal-qy{display:none;grid-column:1;grid-row:1;min-width:0;min-height:0;overflow:auto;padding:.7rem 1.1rem 3rem}
-.cal-body[data-mode=quarter] .cal-qy,.cal-body[data-mode=year] .cal-qy{display:block}
-.cal-body[data-mode=quarter] .cal-month,.cal-body[data-mode=year] .cal-month{display:none}
+main.cal-full[data-qy] .cal-qy{display:block}
+main.cal-full[data-qy] .cal-month,main.cal-full[data-qy] .cal-week,main.cal-full[data-qy] .cal-tl{display:none!important}
 .qy-head{display:flex;align-items:center;gap:.3rem;margin-bottom:.9rem}
 .qy-head h2{flex:1;margin:0;font-size:1.35rem;font-weight:700;letter-spacing:-.02em}
 .qy-head button{border:0;background:transparent;color:var(--muted);border-radius:var(--r);padding:.3rem .7rem;font-size:1.1rem;line-height:1}
@@ -35,17 +35,19 @@ const CSS=`.cal-qy{display:none;grid-column:1;grid-row:1;min-width:0;min-height:
 function boot(){
  const pane=document.querySelector('main.cal-full'),body=pane?.querySelector('.cal-body'),wk=pane?.querySelector('.cal-week'),seg=pane?.querySelector('.cal-seg');
  if(!(pane&&body&&wk&&seg))return false;
+ if(window.__calQy)return true;window.__calQy=1;
+ seg.querySelectorAll('[data-qy]').forEach(x=>x.remove());pane.querySelectorAll('.cal-qy').forEach(x=>x.remove());
  const st=document.createElement('style');st.textContent=CSS;document.head.append(st);
  const root=el('div','cal-qy');wk.after(root);
  let mode=null,anchor=new Date(),goKey='';
  const proto=seg.querySelector('button');
- const mk=(label,m)=>{const b=proto.cloneNode(false);b.textContent=label;b.removeAttribute('title');b.disabled=false;b.setAttribute('aria-pressed','false');b.dataset.qy=m;b.onclick=()=>enter(m);seg.append(b);return b;};
+ const mk=(label,m)=>{const b=proto.cloneNode(false);b.textContent=label;b.removeAttribute('title');b.disabled=false;b.setAttribute('aria-pressed','false');b.dataset.qy=m;b.onclick=e=>{e.stopPropagation();e.preventDefault();enter(m);};seg.append(b);return b;};
  const bq=mk('Čtvrtletí','quarter'),by=mk('Rok','year');
  const segBy=re=>[...seg.querySelectorAll('button')].find(b=>re.test(b.textContent));
  const selKey=()=>pane.querySelector('.cal-cell[data-selected]')?.dataset.day||K(new Date());
  function enter(m){
   if(!mode)anchor=P(selKey());
-  mode=m;body.dataset.mode=m;
+  mode=m;pane.dataset.qy=m;
   for(const b of seg.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.qy===m));
   render();
  }
@@ -56,8 +58,9 @@ function boot(){
   return out;
  }
  function shift(n){const y=anchor.getFullYear(),m=anchor.getMonth();anchor=mode==='quarter'?new Date(y,m+3*n,1):new Date(y+n,m,1);render();document.dispatchEvent(new CustomEvent('enkidu:cal-view',{detail:{key:K(anchor)}}));}
- function goDay(key){goKey=key;segBy(/Týden/i)?.click();}
- function goMonth(key){goKey=key;segBy(/Měsíc/i)?.click();}
+ function setGo(key){goKey=key;}
+ function goDay(key){setGo(key);segBy(/Týden/i)?.click();}
+ function goMonth(key){setGo(key);segBy(/Měsíc/i)?.click();}
  function render(){
   if(!mode||pane.hidden)return;
   const y=anchor.getFullYear(),q=Math.floor(anchor.getMonth()/3);
@@ -88,19 +91,14 @@ function boot(){
   }
   root.append(head,grid);
  }
- let prevMode=body.dataset.mode;
- new MutationObserver(()=>{
-  const m=body.dataset.mode;
-  if(m===prevMode)return;
-  prevMode=m;
-  if(m==='quarter'||m==='year')return;
-  if(mode){
-   mode=null;
-   for(const b of [bq,by])b.setAttribute('aria-pressed','false');
-   const now=new Date(),key=goKey||K(anchor.getFullYear()===now.getFullYear()&&Math.floor(anchor.getMonth()/3)===Math.floor(now.getMonth()/3)?now:anchor);goKey='';
-   setTimeout(()=>document.dispatchEvent(new CustomEvent('enkidu:cal-goto',{detail:{key}})),250);
-  }
- }).observe(body,{attributes:true,attributeFilter:['data-mode']});
+ function leave(){
+  if(!mode)return;
+  mode=null;delete pane.dataset.qy;
+  for(const b of [bq,by])b.setAttribute('aria-pressed','false');
+  const now=new Date(),key=goKey||K(anchor.getFullYear()===now.getFullYear()&&Math.floor(anchor.getMonth()/3)===Math.floor(now.getMonth()/3)?now:anchor);goKey='';
+  setTimeout(()=>document.dispatchEvent(new CustomEvent('enkidu:cal-goto',{detail:{key}})),250);
+ }
+ seg.addEventListener('click',e=>{const b=e.target.closest?.('button');if(b&&!b.dataset.qy)leave();},true);
  window.addEventListener('click',e=>{
   if(!mode)return;
   const b=e.target.closest?.('.cal-nav button');if(!b||!pane.contains(b))return;

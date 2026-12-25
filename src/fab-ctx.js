@@ -3,7 +3,7 @@ import './reading-font.js';
 import './notes-ui.js';
 import './todo-ui.js';
 import './pdash.js';
-import './cal-timeline.js';
+import './wk-fit.js';
 import './cal-qy.js';
 import './dash-ui.js';
 import './view-menu.js';
