@@ -23,7 +23,9 @@ html[data-motion=reduce] .nt-fmt{transition:none}
 .nt-fmt i{width:1px;height:1.2rem;background:var(--line);margin:0 .3rem}
 .tb .tb-fmt{font-weight:700;font-size:.95rem;letter-spacing:-.02em}
 .tb .tb-fmt[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
-body:not([data-notes=open]):not([data-journal=open]) .tb .tb-fmt{display:none!important}`;
+body:not([data-notes=open]):not([data-journal=open]) .tb .tb-fmt,body:not([data-notes=open]):not([data-journal=open]) .tb .tb-trash{display:none!important}
+.tb .tb-trash{position:relative}
+.tb .tb-trash[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}`;
 const st=document.createElement('style');st.textContent=CSS;document.head.append(st);
 const isJournal=pane=>pane.querySelector('.nt-new')?.title==='Dne\u0161n\u00ed z\u00e1znam';
 const storeOf=pane=>isJournal(pane)?{get:getJournal,set:setJournal,tab:'Den\u00edk'}:{get:getNotes,set:setNotes,tab:'Pozn\u00e1mky'};
@@ -56,7 +58,7 @@ function syncHighlight(){
 }
 function trimChips(pane){
  const el=pane.querySelector('.nt-tags');if(!el)return;
- for(const c of el.querySelectorAll('.nt-chip')){const t=c.textContent.trim();if(/^(V\u0161e|Ko\u0161)/.test(t))c.dataset.keep='';else c.removeAttribute('data-keep');}
+ for(const c of el.querySelectorAll('.nt-chip')){const t=c.textContent.trim();if(/^V\u0161e/.test(t))c.dataset.keep='';else c.removeAttribute('data-keep');}
  syncHighlight();
 }
 function splitBar(pane){
@@ -126,6 +128,40 @@ let menu=null;
 const closeMenu=()=>{menu?.remove();menu=null;};
 function refreshPane(store){[...nav.children].find(c=>c.matches?.('button')&&c.querySelector('.name')?.textContent===store.tab)?.click();}
 function say(t){const s=document.getElementById('status');if(s)s.textContent=t;}
+
+{
+ const tb=document.querySelector('.tb button[aria-label="Hledat"]');
+ if(tb){
+  const t=document.createElement('button');t.type='button';t.className='tb-ic tb-trash';t.append(iconNode('trash'));t.title='Ko\u0161';t.setAttribute('aria-label','Ko\u0161');t.setAttribute('aria-haspopup','menu');
+  const pane=()=>document.querySelector('main.notes-full:not([hidden])');
+  const chipOf=(p,re)=>[...(p?.querySelectorAll('.nt-tags .nt-chip')||[])].find(c=>re.test(c.textContent.trim()));
+  const sync=()=>{const p=pane();t.setAttribute('aria-pressed',String(!!p&&chipOf(p,/^Ko\u0161/)?.getAttribute('aria-pressed')==='true'));};
+  setInterval(sync,500);
+  let tm=null;
+  const closeT=()=>{tm?.remove();tm=null;};
+  t.onclick=e=>{
+   e.stopPropagation();
+   if(tm){closeT();return;}
+   const p=pane();if(!p)return;
+   const store=storeOf(p),data=store.get(),dead=Object.entries(data).filter(([,n])=>n&&n.d);
+   const inTrash=chipOf(p,/^Ko\u0161/)?.getAttribute('aria-pressed')==='true';
+   const m=document.createElement('div');m.className='ctx-menu ctx2';m.setAttribute('role','menu');tm=m;
+   const add=(label,icon,fn,danger,disabled)=>{const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.append(iconNode(icon),document.createTextNode(label));if(danger)b.className='danger';if(disabled)b.disabled=true;b.onclick=()=>{closeT();fn();};m.append(b);};
+   add(inTrash?'Zav\u0159\u00edt ko\u0161':'Zobrazit ko\u0161 ('+dead.length+')','trash',()=>(inTrash?chipOf(p,/^V\u0161e/):chipOf(p,/^Ko\u0161/))?.click());
+   add('Vysypat ko\u0161'+(dead.length?' ('+dead.length+')':''),'x',()=>{
+    if(!window.confirm('Trvale smazat '+dead.length+' polo\u017eek z ko\u0161e?'))return;
+    for(const [id] of dead)delete data[id];
+    store.set(data);say('Ko\u0161 vysypan.');refreshPane(store);
+   },true,!dead.length);
+   m.style.left='0px';m.style.top='0px';document.body.append(m);
+   const r=t.getBoundingClientRect(),w=m.offsetWidth;
+   m.style.left=Math.max(8,Math.min(r.right-w,innerWidth-w-8))+'px';m.style.top=Math.max(8,r.bottom+4)+'px';
+  };
+  document.addEventListener('pointerdown',e=>{if(tm&&!tm.contains(e.target)&&!e.target.closest?.('.tb-trash'))closeT();},true);
+  document.addEventListener('keydown',e=>{if(tm&&e.key==='Escape')closeT();});
+  tb.before(t);
+ }
+}
 function openCtx(btn,x,y){
  closeMenu();
  const pane=btn.closest('main.notes-full'),store=storeOf(pane),id=idOf(btn),data=store.get(),n=data[id];
