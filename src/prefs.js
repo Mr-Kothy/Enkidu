@@ -1,4 +1,4 @@
-const FAV='enkidu-favorites', COL='enkidu-colors', CAL='enkidu-calendars', TT='enkidu-tasktimes', CV='enkidu-calview', PN='enkidu-projnotes', NT='enkidu-notes', HB='enkidu-habits', NAMES={[FAV]:'favorites',[COL]:'colors',[CAL]:'calendars',[TT]:'tasktimes',[CV]:'calview',[PN]:'projnotes',[NT]:'notes',[HB]:'habits'}, KEYS=[FAV,COL,CAL,TT,CV,PN,NT,HB];
+const FAV='enkidu-favorites', COL='enkidu-colors', CAL='enkidu-calendars', TT='enkidu-tasktimes', CV='enkidu-calview', PN='enkidu-projnotes', NT='enkidu-notes', HB='enkidu-habits', JN='enkidu-journal', NAMES={[FAV]:'favorites',[COL]:'colors',[CAL]:'calendars',[TT]:'tasktimes',[CV]:'calview',[PN]:'projnotes',[NT]:'notes',[HB]:'habits',[JN]:'journal'}, KEYS=[FAV,COL,CAL,TT,CV,PN,NT,HB,JN];
 let cloud=null, timer=0;
 const read=k=>{try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}};
 const raw=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
@@ -20,6 +20,8 @@ export const getNotes=()=>read(NT);
 export function setNotes(o){write(NT,o);}
 export const getHabits=()=>read(HB);
 export function setHabits(o){write(HB,o);}
+export const getJournal=()=>read(JN);
+export function setJournal(o){write(JN,o);}
 const CVD={days:7,from:'week',start:8,end:24,only:true,hours:0,dur:90,weeks:6};
 export function getCalView(){
  const v=read(CV),n=(x,a,b,d)=>{x=Number(x);return Number.isFinite(x)?Math.min(b,Math.max(a,Math.round(x))):d;};
