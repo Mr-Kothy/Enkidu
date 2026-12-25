@@ -1,4 +1,5 @@
-const CSS=`html body .enkidu-layout nav .ic-today b{font-size:6.5px!important;top:.42rem;bottom:.05rem}`;
+const CSS=`html body .enkidu-layout nav .ic-today b{font-size:6.5px!important;top:.42rem;bottom:.05rem}
+html body .proj-note .pn-view[data-empty]{font-size:0;color:transparent;min-height:2.2rem}`;
 const st=document.createElement('style');st.textContent=CSS;document.head.append(st);
 let lastRight='',lastDisp='';
 function fixSplit(){
