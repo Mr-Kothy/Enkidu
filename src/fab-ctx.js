@@ -7,6 +7,10 @@ import './cal-timeline.js';
 import './dash-ui.js';
 import './view-menu.js';
 import './nav-today.js';
+import './misc-ui.js';
+import './notes-x.js';
+import './multi-select.js';
+import './history-nav.js';
 const CSS=`html body .fab{width:3.8rem;height:3.8rem;inset-inline-end:2rem;bottom:2rem}
 html body .fab .ic{width:1.7rem;height:1.7rem}
 @media(max-width:700px){html body .fab{width:4rem;height:4rem;inset-inline-end:1.5rem;bottom:calc(1.6rem + env(safe-area-inset-bottom))}}`;
@@ -28,6 +32,6 @@ window.addEventListener('click',e=>{
  const c=cat();if(!c||moved)return;
  e.stopImmediatePropagation();e.preventDefault();ACT[c]();
 },true);
-const TITLES={dashboard:'P\u0159idat \u00fakol na zobrazen\u00fd den',notes:'Nov\u00e1 pozn\u00e1mka',journal:'Dne\u0161n\u00ed z\u00e1znam',habits:'Nov\u00fd n\u00e1vyk'};
+const TITLES={dashboard:'Přidat úkol na zobrazený den',notes:'Nová poznámka',journal:'Dnešní záznam',habits:'Nový návyk'};
 let orig=null;
 new MutationObserver(()=>{const f=document.querySelector('.fab');if(!f)return;if(orig===null)orig=f.title;const c=cat();f.title=c?TITLES[c]:orig;}).observe(document.body,{attributes:true});

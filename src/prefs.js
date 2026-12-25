@@ -18,12 +18,61 @@ export const getDeadline=id=>String(getSlot(id)?.dl||'');
 export function setDeadline(id,v){const s=getSlot(id)||{};setSlot(id,{time:s.time||'',dur:s.dur||0,dl:v||''});}
 export const getNote=n=>String(read(PN)[String(n)]||'');
 export function setNote(n,t){const all=read(PN),k=String(n);if(String(t).trim())all[k]=String(t);else delete all[k];write(PN,all);}
-export const getNotes=()=>read(NT);
-export function setNotes(o){write(NT,o);}
+const FM=/^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
+const cleanTag=s=>String(s).trim().replace(/^["']|["']$/g,'').replace(/^#/,'').trim();
+export function splitFm(text){
+ const s=String(text??''),m=s.match(FM);
+ if(!m)return {tags:[],rest:[],body:s};
+ const tags=[],rest=[];let inTags=false;
+ for(const line of m[1].split(/\r?\n/)){
+  const t=line.match(/^tags\s*:\s*(.*)$/i);
+  if(t){inTags=true;const v=t[1].trim();if(v){inTags=false;for(const x of v.replace(/^\[|\]$/g,'').split(','))if(cleanTag(x))tags.push(cleanTag(x));}continue;}
+  const li=line.match(/^\s*-\s+(.*)$/);
+  if(inTags&&li){if(cleanTag(li[1]))tags.push(cleanTag(li[1]));continue;}
+  if(inTags&&!line.trim())continue;
+  inTags=false;rest.push(line);
+ }
+ return {tags:[...new Set(tags)],rest,body:s.slice(m[0].length)};
+}
+export function composeFm(tags,rest,body){
+ tags=tags||[];rest=rest||[];
+ if(!tags.length&&!rest.length)return body;
+ return '---\n'+(rest.length?rest.join('\n')+'\n':'')+(tags.length?'tags:\n'+tags.map(t=>'  - '+t).join('\n')+'\n':'')+'---\n'+body;
+}
+export const noteMarkdown=n=>composeFm(n.t,n.fm,n.b||'');
+const openNotes=k=>{
+ const o=read(k),out={};
+ for(const [id,n] of Object.entries(o)){
+  if(n&&typeof n==='object'&&typeof n.b==='string'){const s=splitFm(n.b);out[id]={...n,b:s.body,t:s.tags,fm:s.rest};}
+  else out[id]=n;
+ }
+ return out;
+};
+const TAILTAGS=/(?:^|\n\n)((?:#[\p{L}\p{N}_][\p{L}\p{N}_\/-]*[ \t]*)+)$/u;
+const packNotes=(k,o)=>{
+ const prev=read(k),editing=!!document.activeElement?.closest?.('.nt-ed'),out={};let moved=false;
+ for(const [id,n] of Object.entries(o)){
+  if(!n||typeof n!=='object'||typeof n.b!=='string'){out[id]=n;continue;}
+  const {t:t0,fm:f0,...rest}=n;let body=n.b,t=Array.isArray(t0)?[...t0]:[];const fm=Array.isArray(f0)?f0:[];
+  if(!editing){
+   const pb=typeof prev[id]?.b==='string'?splitFm(prev[id].b).body:'';
+   const m=body.match(TAILTAGS);
+   if(m&&body!==pb&&body.slice(0,m.index).replace(/\s+$/,'')===pb.replace(/\s+$/,'')){
+    for(const x of m[1].trim().split(/\s+/))t.push(x.replace(/^#/,''));
+    body=pb;moved=true;
+   }
+  }
+  out[id]={...rest,b:composeFm([...new Set(t)],fm,body)};
+ }
+ write(k,out);
+ if(moved)setTimeout(()=>document.dispatchEvent(new CustomEvent('enkidu:notes-tags')),0);
+};
+export const getNotes=()=>openNotes(NT);
+export function setNotes(o){packNotes(NT,o);}
 export const getHabits=()=>read(HB);
 export function setHabits(o){write(HB,o);}
-export const getJournal=()=>read(JN);
-export function setJournal(o){write(JN,o);}
+export const getJournal=()=>openNotes(JN);
+export function setJournal(o){packNotes(JN,o);}
 const CVD={days:7,from:'week',start:8,end:24,only:true,hours:0,dur:90,weeks:6};
 export function getCalView(){
  const v=read(CV),n=(x,a,b,d)=>{x=Number(x);return Number.isFinite(x)?Math.min(b,Math.max(a,Math.round(x))):d;};
