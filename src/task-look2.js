@@ -42,7 +42,11 @@ function fitTags(li){
  li.dataset.tgfit=sig;
 }
 let raf=0;
-const run=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{for(const li of document.querySelectorAll('#tasks li.task,.ds-list li.task'))fitTags(li);});};
-new MutationObserver(run).observe(document.body,{childList:true,subtree:true});
+const run=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{if(document.querySelector('.fab.dragging'))return;for(const li of document.querySelectorAll('#tasks li.task,.ds-list li.task'))fitTags(li);});};
+new MutationObserver(ms=>{
+ if(document.querySelector('.fab.dragging'))return;
+ if(ms.every(m=>m.target.closest?.('.fab-hint,.toast,.ctx-menu')))return;
+ run();
+}).observe(document.body,{childList:true,subtree:true});
 addEventListener('resize',()=>{document.querySelectorAll('li.task[data-tgfit]').forEach(li=>li.removeAttribute('data-tgfit'));run();});
 run();
