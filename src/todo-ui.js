@@ -15,6 +15,8 @@ const CSS=`#tasks .tui-click{cursor:pointer;border-radius:99px;transition:backgr
 html body #tasks .tag.tui-tag{color:var(--tc)!important;background:color-mix(in srgb,var(--tc) 14%,transparent);padding:.02rem .5rem;border-radius:99px}
 html body #tasks .tag.tui-tag:hover,html body #tasks .tag.tui-tag:focus-visible{background:color-mix(in srgb,var(--tc) 28%,transparent)}
 html body #tasks .tag.tui-tag .ic{color:var(--tc)}
+.ds-row{grid-template-columns:.22rem minmax(0,1fr) auto}
+.ds-row .bar{order:1}.ds-row .t{order:2}.ds-row .tm{order:3;justify-self:end;text-align:end;white-space:nowrap}
 .ev-item.compact{grid-template-columns:.25rem minmax(0,1fr) auto}
 .ev-item.compact .tm.ev-when{justify-self:end;white-space:nowrap;font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .tui-menu{min-width:14rem}
@@ -27,9 +29,9 @@ const hash=s=>{let h=0;for(const c of s)h=(h*31+c.codePointAt(0))>>>0;return h;}
 const tagColor=n=>getColor('t',n)||PAL[hash(n.toLocaleLowerCase('cs'))%PAL.length];
 const taskOf=li=>api()?.tasks().find(t=>String(t.id)===String(li?.dataset.id));
 function makeClickable(el,label){if(!el||el.classList.contains('tui-click'))return;el.classList.add('tui-click');el.tabIndex=0;el.setAttribute('role','button');if(label)el.title=el.title||label;}
+const SCOPE='#tasks,.ds-list';
 function decorate(){
- if(!list)return;
- for(const li of list.querySelectorAll('li.task:not([data-tui])')){
+ for(const li of document.querySelectorAll('#tasks li.task:not([data-tui]),.ds-list li.task:not([data-tui])')){
   li.dataset.tui='1';
   for(const el of li.querySelectorAll('.meta .due'))makeClickable(el,'Zm\u011bnit term\u00edn');
   for(const el of li.querySelectorAll('.meta .rec'))makeClickable(el,'Zm\u011bnit opakov\u00e1n\u00ed');
@@ -56,22 +58,24 @@ function shell(title){
  if(title){const h=document.createElement('h3');h.textContent=title;m.append(h);}
  return m;
 }
+const navBtn=name=>[...nav.children].find(c=>c.matches?.('button')&&c.querySelector('.name')?.textContent===name);
+const refreshDash=()=>{if(document.body.dataset.dashboard==='open')navBtn('Dashboard')?.click();};
+const done=msg=>async()=>{await api().reload();api().say(msg);refreshDash();};
 function btn(m,label,icon,fn,hint,danger){
  const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');
  if(icon)b.append(iconNode(icon));b.append(document.createTextNode(label));
  if(hint){const s=document.createElement('span');s.className='hint';s.textContent=hint;b.append(s);}
  if(danger)b.className='danger';
- b.onclick=async()=>{closeMenu();try{await fn();}catch(e){api()?.say(e?.message||'Akce se nepoda\u0159ila.');}};
+ b.onclick=async()=>{closeMenu();try{await fn();refreshDash();}catch(e){api()?.say(e?.message||'Akce se nepoda\u0159ila.');}};
  m.append(b);return b;
 }
-const done=msg=>async()=>{await api().reload();api().say(msg);};
 function dueMenu(anchor,t){
  const m=shell('Term\u00edn'),td=today(),dow=parse(td).getDay();
  const opts=[['Dnes','today',td],['Z\u00edtra','sun',shift(td,1)],['Tento v\u00edkend','week',dow===6||dow===0?td:shift(td,6-dow)],['P\u0159\u00ed\u0161t\u00ed t\u00fdden','upcoming',shift(td,((8-dow)%7)||7)]];
  for(const [label,ic,day] of opts)btn(m,label,ic,async()=>{await api().patch(t,{day});},wkF.format(parse(day)));
  btn(m,'Bez data','x',async()=>{await api().patch(t,{day:''});setSlot(t.id,{time:'',dur:0});await done('Term\u00edn odstran\u011bn.')();});
  const dr=document.createElement('div');dr.className='tui-row';const di=document.createElement('input');di.type='date';di.value=t.day||'';di.setAttribute('aria-label','Vlastn\u00ed datum');
- di.onchange=async()=>{if(!di.value)return;closeMenu();await api().patch(t,{day:di.value});};dr.append(di);m.append(dr);
+ di.onchange=async()=>{if(!di.value)return;closeMenu();await api().patch(t,{day:di.value});refreshDash();};dr.append(di);m.append(dr);
  const slot=getSlot(t.id)||{};
  const tr=document.createElement('div');tr.className='tui-row';
  const ti=document.createElement('input');ti.type='time';ti.value=slot.time||'';ti.setAttribute('aria-label','\u010cas');
@@ -122,18 +126,17 @@ function activate(c){
  }
  return true;
 }
-if(list){
- list.addEventListener('click',e=>{
-  const c=e.target.closest?.('.tui-click');if(!c||!list.contains(c))return;
-  if(activate(c)){e.preventDefault();e.stopPropagation();}
- });
- list.addEventListener('keydown',e=>{
-  if(e.key!=='Enter'&&e.key!==' ')return;
-  const c=e.target.closest?.('.tui-click');if(!c)return;
-  e.preventDefault();c.click();
- });
- new MutationObserver(decorate).observe(list,{childList:true});decorate();
-}
+document.addEventListener('click',e=>{
+ const c=e.target.closest?.('.tui-click');if(!c||!c.closest(SCOPE))return;
+ if(activate(c)){e.preventDefault();e.stopPropagation();}
+});
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Enter'&&e.key!==' ')return;
+ const c=e.target.closest?.('.tui-click');if(!c||!c.closest(SCOPE))return;
+ e.preventDefault();c.click();
+});
+if(list)new MutationObserver(decorate).observe(list,{childList:true});
+setInterval(decorate,600);decorate();
 document.addEventListener('pointerdown',e=>{if(menu&&!menu.contains(e.target)&&!e.target.closest?.('.tui-click'))closeMenu();},true);
 document.addEventListener('keydown',e=>{if(menu&&e.key==='Escape')closeMenu();});
 addEventListener('resize',closeMenu);
@@ -173,4 +176,17 @@ function decorateEvents(){
   fillEvents(rows,evs);
  }
 }
-setInterval(decorateEvents,800);decorateEvents();
+function decorateDash(){
+ const cal=window.enkiduCalendars;if(!cal?.byDay)return;
+ const rows=[...document.querySelectorAll('.ds-row:not([data-evx])')].filter(r=>r.querySelector('.tm')?.textContent.trim()==='cel\u00fd den');
+ if(!rows.length)return;
+ const now=new Date(),from=new Date(now.getFullYear(),now.getMonth(),now.getDate()-40),to=new Date(now.getFullYear(),now.getMonth(),now.getDate()+130);
+ let all=[];try{for(const v of cal.byDay(from,to).values())all.push(...v);}catch{}
+ for(const r of rows){
+  r.dataset.evx='1';
+  const title=r.querySelector('.t')?.firstChild?.textContent?.trim();
+  const o=all.find(x=>x.title===title&&isMulti(x));
+  if(o)r.querySelector('.tm').textContent=evText(o);
+ }
+}
+setInterval(()=>{decorateEvents();decorateDash();},800);decorateEvents();
