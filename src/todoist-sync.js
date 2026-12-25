@@ -1,5 +1,6 @@
 import {plan,sectionKey,INBOX_KEY} from './todoist-merge.js';
 import {getSlot,setSlot} from './prefs.js';
+import {renameProject} from './storage-ext.js';
 const API='https://api.todoist.com/api/v1/sync';
 const chk=r=>{if(r.error)throw new Error(r.error.message||'Chyba databáze.');return r.data;};
 const pk=n=>n===''?INBOX_KEY:n;
@@ -54,10 +55,15 @@ export async function runSync({client,user,settings,mode='preview',force=false,q
   return {summary:{projectsNew:0,sectionsNew:0,toTodoist:0,fromTodoist:0,updatedLocal:0,updatedRemote:0,deletedLocal:0,deletedRemote:0,conflicts:0,matched:0,skipped:0,warnings:[],errors:[],changed:0,blocked:null,full:false},syncToken:remote.sync_token};
  const local=await loadLocal(client,user),links=await loadLinks(client,user);
  const p=plan({local,links,remote,selected:sel});
+ if(mode==='apply'&&p.projects.renameLocal.length){
+  for(const x of p.projects.renameLocal)await renameProject({cloud:true},x.from,x.to);
+  const again=await runSync({client,user,settings,mode,force,quick:false,fetch:f});
+  again.summary.changed+=p.projects.renameLocal.length;return again;
+ }
  const T=p.tasks,limit=Math.max(10,Math.ceil(links.task.length*0.25));
  const blocked=!force&&(T.deleteRemote.length>limit||T.deleteLocal.length>limit)?{remote:T.deleteRemote.length,local:T.deleteLocal.length}:null;
  if(blocked){T.deleteRemote=[];T.deleteLocal=[];}
- const summary={projectsNew:p.projects.createLocal.length+p.projects.createRemote.length,sectionsNew:p.sections.createLocal.length+p.sections.createRemote.length,
+ const summary={projectsNew:p.projects.createLocal.length+p.projects.createRemote.length+p.projects.renameLocal.length+p.projects.renameRemote.length,sectionsNew:p.sections.createLocal.length+p.sections.createRemote.length,
   toTodoist:T.createRemote.length,fromTodoist:T.createLocal.length,updatedLocal:T.updateLocal.length,updatedRemote:T.updateRemote.length,deletedLocal:T.deleteLocal.length,deletedRemote:T.deleteRemote.length,
   conflicts:p.conflicts,matched:p.autoLinked,skipped:p.skipped,warnings:p.warnings,errors:[],full:!settings.syncToken,blocked};
  if(mode!=='apply')return {summary,syncToken:remote.sync_token};
@@ -69,6 +75,7 @@ export async function runSync({client,user,settings,mode='preview',force=false,q
  const taskRemote=new Map((links.task).map(l=>[String(l.local_key),l.todoist_id]));
  const rid=ref=>{if(ref==null)return null;if(String(ref).startsWith('local:')){const id=ref.slice(6);return taskRemote.get(id)||temp.t.get(id)||null;}return ref;};
  for(const x of p.projects.createRemote){const t=crypto.randomUUID();temp.p.set(x.name,t);const a={name:x.name};const par=x.parentName?pid(x.parentName):null;if(par)a.parent_id=par;cmd('project_add',a,t,{kind:'project',name:x.name});}
+ for(const x of p.projects.renameRemote)cmd('project_update',{id:x.todoistId,name:x.name},null,{kind:'project',name:x.name});
  for(const x of p.sections.createRemote){const proj=pid(x.project);if(!proj)continue;const t=crypto.randomUUID();temp.s.set(sectionKey(x.project,x.name),t);cmd('section_add',{name:x.name,project_id:proj},t,{kind:'section',project:x.project,name:x.name});}
  for(const x of T.createRemote){
   const n=x.norm,t=crypto.randomUUID(),a={content:n.title,priority:5-n.prio};
@@ -103,9 +110,10 @@ export async function runSync({client,user,settings,mode='preview',force=false,q
  const isFailed=w=>failed.has(failKey(w));
  const linkRows=[],lk=(kind,local_key,todoist_id,snapshot={})=>linkRows.push({user_id:user.id,kind,local_key,todoist_id,snapshot,synced_at:now});
  const newProjects=[],newSections=[];
- for(const x of p.projects.link)lk('project',pk(x.name),x.todoistId);
- for(const x of p.projects.createLocal){newProjects.push({user_id:user.id,name:x.name,parent:x.parentName||null,position:0});lk('project',pk(x.name),x.todoistId);}
- for(const x of p.projects.createRemote){const id=real(temp.p.get(x.name));if(id&&!isFailed({kind:'project',name:x.name}))lk('project',pk(x.name),id);}
+ for(const x of p.projects.link)lk('project',pk(x.name),x.todoistId,{name:x.name});
+ for(const x of p.projects.renameRemote)if(!isFailed({kind:'project',name:x.name}))lk('project',pk(x.name),x.todoistId,{name:x.name});
+ for(const x of p.projects.createLocal){newProjects.push({user_id:user.id,name:x.name,parent:x.parentName||null,position:0});lk('project',pk(x.name),x.todoistId,{name:x.name});}
+ for(const x of p.projects.createRemote){const id=real(temp.p.get(x.name));if(id&&!isFailed({kind:'project',name:x.name}))lk('project',pk(x.name),id,{name:x.name});}
  for(const x of p.sections.link)lk('section',sectionKey(x.project,x.name),x.todoistId);
  for(const x of p.sections.createLocal){newSections.push({user_id:user.id,project:x.project,name:x.name,position:(x.order+1)*1024});lk('section',sectionKey(x.project,x.name),x.todoistId);}
  for(const x of p.sections.createRemote){const id=real(temp.s.get(sectionKey(x.project,x.name)));if(id)lk('section',sectionKey(x.project,x.name),id);}

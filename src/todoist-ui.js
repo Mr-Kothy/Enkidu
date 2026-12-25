@@ -105,6 +105,6 @@ window.fetch=(u,o)=>{
  }catch{}
  return f0(u,o);
 };
-setInterval(()=>{if(!document.hidden&&Date.now()-live.last>40000)liveRun(Date.now()-live.deep<300000);},15000);
+setInterval(()=>{if(!document.hidden&&Date.now()-live.last>20000)liveRun(Date.now()-live.deep<300000);},10000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-live.last>10000)liveRun(Date.now()-live.deep<300000);});
 setTimeout(()=>liveRun(false),3000);

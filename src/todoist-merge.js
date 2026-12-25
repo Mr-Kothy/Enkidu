@@ -51,7 +51,7 @@ const depthSort=(rows,id,parent)=>{
  return [...rows].sort((a,b)=>d(a)-d(b));
 };
 export function plan({local,links,remote,selected}){
- const out={projects:{createRemote:[],createLocal:[],link:[]},sections:{createRemote:[],createLocal:[],link:[]},tasks:{createRemote:[],createLocal:[],updateLocal:[],updateRemote:[],touch:[],deleteLocal:[],deleteRemote:[],dropLink:[]},conflicts:0,warnings:[],skipped:0,autoLinked:0,maps:{}};
+ const out={projects:{createRemote:[],createLocal:[],link:[],renameLocal:[],renameRemote:[]},sections:{createRemote:[],createLocal:[],link:[]},tasks:{createRemote:[],createLocal:[],updateLocal:[],updateRemote:[],touch:[],deleteLocal:[],deleteRemote:[],dropLink:[]},conflicts:0,warnings:[],skipped:0,autoLinked:0,maps:{}};
  const sel=selected==='*'?null:new Set([...selected].map(lc)),inSel=n=>sel===null||sel.has(lc(n));
  const slots=local.slots||{};
  const lp=new Map(),rp=new Map(),ls=new Map(),tl=new Map(),tr=new Map(),projById=new Map(),secById=new Map();
@@ -65,7 +65,15 @@ export function plan({local,links,remote,selected}){
  for(const p of remote.projects||[]){
   if(p.is_deleted||p.is_archived)continue;
   const inbox=!!(p.inbox_project||p.is_inbox_project),ex=rp.get(p.id);
-  if(ex){if(!inbox&&p.name!==pn(ex.local_key))out.warnings.push('Projekt „'+pn(ex.local_key)+'“ je v Todoistu přejmenovaný na „'+p.name+'“ – přejmenování se nesynchronizuje.');continue;}
+  if(ex){
+   if(inbox)continue;
+   const loc=pn(ex.local_key),base=ex.snapshot&&ex.snapshot.name;
+   if(p.name===loc){if(base!==loc)out.projects.link.push({name:loc,todoistId:p.id});}
+   else if(base!==undefined&&p.name===base)out.projects.renameRemote.push({name:loc,todoistId:p.id});
+   else if(localByLc.has(lc(p.name))&&lc(p.name)!==lc(loc))out.warnings.push('Projekt „'+loc+'“ je v Todoistu přejmenovaný na „'+p.name+'“, ale takový projekt už v Enkidu existuje – přeskočeno.');
+   else out.projects.renameLocal.push({from:loc,to:p.name,todoistId:p.id});
+   continue;
+  }
   const name=inbox?'':p.name;
   if(!inSel(name))continue;
   const k=lc(name);
