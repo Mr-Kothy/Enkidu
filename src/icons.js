@@ -44,9 +44,26 @@ week:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M1
 open:'<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
 palette:'<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2.2-.5-1.2.3-2.3 1.6-2.3H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3z"/><circle cx="7.5" cy="11" r="1" fill="currentColor"/><circle cx="10" cy="7.5" r="1" fill="currentColor"/><circle cx="14.5" cy="7.5" r="1" fill="currentColor"/>',
 layers:'<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
-coffee:'<path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 9h2a2 2 0 0 1 0 5h-2M7 3v2M11 3v2M14 3v2"/>'
+coffee:'<path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 9h2a2 2 0 0 1 0 5h-2M7 3v2M11 3v2M14 3v2"/>',
+drop:'<path d="M12 3s6 6.2 6 10.5a6 6 0 0 1-12 0C6 9.2 12 3 12 3z"/>',
+moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
+bed:'<path d="M3 18V6M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.4"/>',
+spark:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18 16l.8 2.2L21 19l-2.2.8L18 22l-.8-2.2L15 19l2.2-.8z"/>',
+music:'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+bike:'<circle cx="6" cy="17" r="3.5"/><circle cx="18" cy="17" r="3.5"/><path d="M6 17l4-8h5l3 8M10 9 8 6H6M15 9l-2 8"/>',
+apple:'<path d="M12 8c-2-2-7-1-7 4 0 4 3 8 5 8 1 0 1-.5 2-.5s1 .5 2 .5c2 0 5-4 5-8 0-5-5-6-7-4zM12 8c0-2 1-4 3-5"/>',
+smile:'<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2.5 4 2.5S16 14 16 14M9 9.5h.01M15 9.5h.01"/>',
+clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+pill:'<path d="M10.5 20.5a4.95 4.95 0 0 1-7-7l10-10a4.95 4.95 0 0 1 7 7zM8.5 8.5l7 7"/>',
+camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+mountain:'<path d="M3 20l6-11 4 6 3-4 5 9z"/>',
+paw:'<circle cx="7" cy="10" r="1.8"/><circle cx="11" cy="6.5" r="1.8"/><circle cx="16" cy="7.5" r="1.8"/><circle cx="19" cy="12" r="1.8"/><path d="M12 12c-3 0-6 3-6 5.5S8.5 20 11 19.5c1-.3 2-.3 3 0 2.5.5 4.5-.5 4.5-2.5S15 12 12 12z"/>',
+flame:'<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>',
+sprout:'<path d="M12 21v-8M12 13c0-4-3-6-7-6 0 4 3 6 7 6zM12 15c0-3 2-5 6-5 0 3-2 5-6 5z"/>'
 };
-export const PROJECT_ICONS=['hash','home','briefcase','book','cart','plane','bulb','target','heart','receipt','car','gamepad','wrench','phone','grad','dumbbell','utensils','leaf','star','folder','coffee'];
+export const PROJECT_ICONS=['hash','home','briefcase','book','cart','plane','bulb','target','heart','receipt','car','gamepad','wrench','phone','grad','dumbbell','utensils','leaf','star','folder','coffee','sun','drop','moon','bed','spark','music','bike','apple','smile','clock','pill','camera','mountain','paw','flame','sprout','check','repeat'];
 export const LEGACY_ICONS={'\u{1F3E0}':'home','\u{1F4BC}':'briefcase','\u{1F4DA}':'book','\u{1F6D2}':'cart','\u2708\uFE0F':'plane','\u{1F4A1}':'bulb','\u{1F3AF}':'target','\u2764\uFE0F':'heart','\u{1F9FE}':'receipt','\u{1F697}':'car','\u{1F3AE}':'gamepad','\u{1F6E0}\uFE0F':'wrench','\u{1F4DE}':'phone','\u{1F393}':'grad','\u{1F4AA}':'dumbbell','\u{1F37D}\uFE0F':'utensils','\u{1F331}':'leaf','\u2B50':'star','\u{1F4C1}':'folder','\u2615':'coffee'};
-export const icon=name=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${P[name]||P.hash}</svg>`;
+const HABIT_EMOJI={'\u2705':'check','\u{1F4A7}':'drop','\u{1F3C3}':'bike','\u{1F4DA}':'book','\u{1F9D8}':'sprout','\u{1F634}':'bed','\u{1F957}':'apple','\u{1F4AA}':'dumbbell','\u{1FAA5}':'spark','\u270D':'pencil','\u{1F3B8}':'music','\u{1F9F9}':'wrench','\u{1F525}':'flame','\u{1F31F}':'star'};
+export const habitIcon=e=>{const s=String(e||'').trim();if(Object.prototype.hasOwnProperty.call(P,s))return s;const t=s.replace(/\uFE0F/g,'');return HABIT_EMOJI[s]||HABIT_EMOJI[t]||LEGACY_ICONS[s]||'check';};
+export const icon=name=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${P[name]||P.hint}</svg>`;
 export function iconNode(name){const t=document.createElement('template');t.innerHTML=icon(name);return t.content.firstChild;}
