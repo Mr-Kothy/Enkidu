@@ -2,7 +2,7 @@ const CSS=`main.dash-full:not(.pdash) .ds-card:has(.wx-main),main.dash-full:not(
 const st=document.createElement('style');st.textContent=CSS;document.head.append(st);
 const SKIP='.ev-rep,.tag-more,.wx-chip,.wx-pop';
 const ATTR=['data-id','data-past','data-done','data-state','data-priority','data-card','aria-pressed','aria-expanded','disabled'];
-const STY='.ds-tl-ev,.ds-tl-now,.ds-tl-a,.ds-row,.ds-hab,.ds-ck,.ds-tl-bar';
+const STY='.ds-tl-ev,.ds-tl-a,.ds-row,.ds-hab,.ds-ck,.ds-tl-bar';
 function walk(n,out){
  if(n.nodeType===3){out.push(n.nodeValue);return;}
  if(n.nodeType!==1||n.matches(SKIP))return;
@@ -18,6 +18,20 @@ function walk(n,out){
 }
 const sigOf=nodes=>{const out=[];for(const n of nodes)walk(n,out);return out.join('\u0001');};
 const depth=n=>{let d=0;while(n.parentNode){d++;n=n.parentNode;}return d;};
+let chipRef=null;
+function keepChip(pane){
+ const top=pane.querySelector('.ds-top');if(!top)return;
+ const c=top.querySelector('.wx-chip');
+ if(!c){if(chipRef){const h=top.querySelector('h1');if(h)h.after(chipRef);else top.append(chipRef);}return;}
+ chipRef=c;
+ if(c.__hold)return;c.__hold=1;
+ let last=[...c.childNodes];
+ const mo2=new MutationObserver(()=>{
+  if(!/\d/.test(c.textContent)&&/\d/.test(last.map(n=>n.textContent).join(''))){mo2.disconnect();c.replaceChildren(...last);mo2.observe(c,{childList:true});}
+  else last=[...c.childNodes];
+ });
+ mo2.observe(c,{childList:true});
+}
 function guard(pane){
  let busy=false;
  const mo=new MutationObserver(ms=>{
@@ -36,8 +50,12 @@ function guard(pane){
    const cur=[...t.childNodes];
    if(cur.length!==add2.length||!cur.every((n,i)=>n===add2[i]))continue;
    if(sigOf(add2)!==sigOf(rem2))continue;
+   const nowOf=l=>l.flatMap(n=>n.nodeType===1?(n.matches('.ds-tl-now')?[n]:[...n.querySelectorAll('.ds-tl-now')]):[])[0];
+   const nn=nowOf(add2),on=nowOf(rem2);
+   if(nn&&on)on.style.left=nn.style.left;
    busy=true;t.replaceChildren(...rem2);mo.takeRecords();busy=false;done.push(t);
   }
+  if(!pane.classList.contains('pdash'))keepChip(pane);
  });
  mo.observe(pane,{childList:true,subtree:true});
 }
