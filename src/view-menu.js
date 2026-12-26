@@ -1,5 +1,5 @@
 import {iconNode} from './icons.js';
-const CSS=`body[data-notes=open] .tb .tb-sort,body[data-journal=open] .tb .tb-sort,body[data-dashboard=open] .tb .tb-sort,body[data-calendar=open] .tb .tb-sort,body[data-habits=open] .tb .tb-sort{display:none!important}
+const CSS=`body[data-notes=open] .tb .tb-sort,body[data-journal=open] .tb .tb-sort,body[data-dashboard=open] .tb .tb-sort,body[data-calendar=open] .tb .tb-sort,body[data-habits=open] .tb .tb-sort,body[data-pomo=open] .tb .tb-sort{display:none!important}
 .tb .tb-sort[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
 .sort-menu{min-width:15rem;max-height:calc(100vh - 5rem);overflow:auto}
 .sort-menu .vm-sep{height:1px;background:var(--line);margin:.3rem 0}`;
@@ -22,6 +22,13 @@ function build(m){
   b.append(document.createTextNode(label));if(disabled)b.disabled=true;
   b.onclick=()=>{fn();build(m);sync();};m.append(b);
  };
+ const BD=window.enkiduBoard;
+ if(BD?.available()){
+  head('Rozložení');
+  item('Seznam',!BD.isOn(),()=>BD.set(false));
+  item('Tabule',BD.isOn(),()=>BD.set(true));
+  const sepL=document.createElement('div');sepL.className='vm-sep';m.append(sepL);
+ }
  head('Seskupit podle');
  for(const [id,label] of V.GROUPS){if(id==='project'&&st.kind==='project')continue;item(label,cfg.group===id,()=>V.set({group:id}));}
  const sep=document.createElement('div');sep.className='vm-sep';m.append(sep);
@@ -48,7 +55,7 @@ function boot(){
  const search=document.querySelector('.tb button[aria-label="Hledat"]');
  if(!search)return false;
  btn=document.createElement('button');btn.type='button';btn.className='tb-ic tb-sort';btn.append(sortIcon());
- btn.title='Zobrazení: seskupení a řazení';btn.setAttribute('aria-label','Zobrazení: seskupení a řazení');btn.setAttribute('aria-haspopup','menu');
+ btn.title='Zobrazení: rozložení, seskupení a řazení';btn.setAttribute('aria-label','Zobrazení: rozložení, seskupení a řazení');btn.setAttribute('aria-haspopup','menu');
  btn.onclick=e=>{e.stopPropagation();open();};
  search.before(btn);
  document.addEventListener('pointerdown',e=>{if(menu&&!menu.contains(e.target)&&!e.target.closest?.('.tb-sort'))closeMenu();},true);

@@ -17,6 +17,7 @@ import './notes-x.js';
 import './multi-select.js';
 import './history-nav.js';
 import './task-look.js';
+import './board.js';
 import './fab-extra.js';
 import './mob-bar.js';
 import './motion-x.js';

@@ -15,9 +15,9 @@ html[data-theme=todoist] .enkidu-layout nav [data-drop=today] .ic,html[data-them
 const tst=document.createElement('style');tst.textContent=TD;document.head.append(tst);
 const THEMES=['catppuccin','todoist'];
 function apply(u){
- const r=document.documentElement;
- if(u.theme==='catppuccin'){r.dataset.theme='catppuccin';if(u.flavor)r.dataset.flavor=u.flavor;else delete r.dataset.flavor;}
- else if(u.theme==='todoist'){r.dataset.theme='todoist';delete r.dataset.flavor;}
+ const r=document.documentElement,t=u.theme===undefined?'todoist':u.theme;
+ if(t==='catppuccin'){r.dataset.theme='catppuccin';if(u.flavor)r.dataset.flavor=u.flavor;else delete r.dataset.flavor;}
+ else if(t==='todoist'){r.dataset.theme='todoist';delete r.dataset.flavor;}
  else{delete r.dataset.theme;delete r.dataset.flavor;}
 }
 apply(read());
@@ -35,8 +35,8 @@ function build(){
  if(!pane||!first||pane.dataset.themed)return false;
  pane.dataset.themed='1';
  const u0=read();
- const themeRow=row('Barevné téma',[['Výchozí',''],['Catppuccin','catppuccin'],['Todoist','todoist']],THEMES.includes(u0.theme)?u0.theme:'',v=>{
-  const u=read(),was=u.theme;if(v)u.theme=v;else{delete u.theme;delete u.flavor;}write(u);apply(u);sync();
+ const themeRow=row('Barevné téma',[['Todoist','todoist'],['Původní','default'],['Catppuccin','catppuccin']],u0.theme===undefined?'todoist':THEMES.includes(u0.theme)?u0.theme:'default',v=>{
+  const u=read(),was=u.theme===undefined?'todoist':u.theme;u.theme=v;if(v!=='catppuccin')delete u.flavor;write(u);apply(u);sync();
   if(v==='todoist'||was==='todoist')location.reload();
  });
  const flavorRow=row('Tmavá varianta',[['Mocha','mocha'],['Macchiato','macchiato'],['Frappé','frappe']],u0.flavor||'mocha',v=>{
