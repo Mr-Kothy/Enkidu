@@ -24,7 +24,8 @@ function targetAt(x,y){
    if(c==='notes'||nm===CATS.notes)return {el,kind:'newnote',attr:'data-fab-over'};
    if(c==='journal'||nm===CATS.journal)return {el,kind:'journal',attr:'data-fab-over'};
    if(c==='habits'||nm===CATS.habits)return {el,kind:'newhabit',attr:'data-fab-over'};}
-  el=n.closest?.('li.task[data-drop=task]');if(el){const tk=api()?.tasks().find(x=>String(x.id)===el.dataset.id);if(tk)return {el,kind:'subtask',task:tk,attr:'data-drop-over'};}
+  el=n.closest?.('li.task[data-drop=task],.kb-card');if(el){const tk=api()?.tasks().find(x=>String(x.id)===el.dataset.id);if(tk)return {el,kind:'subtask',task:tk,attr:'data-drop-over'};}
+  el=n.closest?.('.kb-col');if(el)return {el,kind:'section',project:el.dataset.project||'',section:el.dataset.section||'',attr:'data-drop-over'};
   el=n.closest?.('[data-ctx=label]');if(el){const ck=ctxKind();return ck?{el,kind:ck,pr:'',tag:String(el.dataset.name||'').replace(/^@/,''),attr:'data-drop-over'}:{el,kind:'label',name:el.dataset.name,attr:'data-drop-over'};}
   el=n.closest?.('[data-ctx=project]');if(el){const ck=ctxKind();return ck?{el,kind:ck,pr:el.dataset.name,tag:'',attr:'data-drop-over'}:{el,kind:'project',name:el.dataset.name,attr:'data-drop-over'};}
   el=n.closest?.('nav [data-drop=inbox]');if(el){const ck=ctxKind();return ck?{el,kind:ck,pr:'',tag:'',attr:'data-drop-over'}:{el,kind:'inbox',attr:'data-drop-over'};}

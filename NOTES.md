@@ -14,6 +14,9 @@ Tohle jsou věci, které uživatel řekl nebo potvrdil. Neměň je v dalších i
 - Apple Kalendář a notifikace (varianta A: při otevřené aplikaci, později B: Web Push) se řeší až později.
 - Dokončit: sjednocení řádků úkolů v `dashboard.js` se `task-row.js`; časovače v `todo-ui.js` a `dash-ui.js` nahradit pozorováním změn.
 
+## Vzhled
+- Výchozí barevné téma je **Todoist** (uživatel to nastavil jako default). Nastavení má možnosti Todoist / Původní / Catppuccin; téma se aplikuje už v `index.html`, aby nebylo vidět probliknutí.
+
 ## Todoist
 - Sync je obousměrný (úkoly, podúkoly i přesuny mezi sekcemi). Při mazání sekcí v Todoistu nejdřív přesunout jejich úkoly.
 - Téma Todoist s přibližnými barvami.
@@ -37,10 +40,15 @@ Tohle jsou věci, které uživatel řekl nebo potvrdil. Neměň je v dalších i
 - Popis projektu: bez placeholderu; klik do prázdného místa otevře psaní.
 - Ikona Dnes: číslo data malé (6,5 px; velikosti v rem se přes `design.js` zvětšují).
 - Při přepnutí kategorie se pamatuje poslední zobrazení (projekt/štítek/Dnes) a pozice scrollu; ToDo vede zpět do toho zobrazení, ne do Inboxu.
+- **Kanban (Tabule)**: přepíná se v menu Zobrazení (ikona v horní liště) → Rozložení; platí pro projekty a Inbox, pamatuje se pro každý projekt zvlášť. Sloupce = sekce, karty = úkoly. Tažení karty: mezi sloupci/pořadí, na střed jiné karty = podúkol, na položky v bočním panelu (projekt, štítek, Inbox, Dnes). Plovoucí + lze pustit na sloupec (nový úkol v sekci) i na kartu (podúkol). Sloupce nemají vlastní tlačítka přidat (princip ovládání).
 
 ## Plovoucí +
 - Tažení na den/projekt/štítek/kategorii vytvoří položku tam; ve týdnu/dnu popisek ukazuje i čas, na který míříš.
 - Esc nebo pravé tlačítko myši při tažení ho zruší a vrátí na místo (ne pro dotyk).
+- V kategorii Pomo kliknutí na + spustí/pozastaví časovač.
+
+## Pomo
+- Kategorie Pomo: pomodoro časovač (Focus/Pauza/Dlouhá pauza, čtyři tečky cyklu) a podkreslí zvuky generované v prohlížeči (šedý, bílý, hnědý šum, déšť, vítr, vlny, oheň) s mícháním a hlasitostí. Styl inspirovaný aplikací Flow pro iOS: jednoduchý, velký kruh.
 
 ## Mobil
 - Ikony kategorií jsou schované ve vyjíždějícím panelu pod datem v horní liště; tlačítko bočního panelu je vlevo v horní liště.
