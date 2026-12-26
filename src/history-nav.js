@@ -2,7 +2,7 @@ import {catOf,navBtn,findTodo,lastProject} from './nav-util.js';
 const body=document.body,nav=document.querySelector('.enkidu-layout nav');
 if(nav&&!matchMedia('(max-width:700px)').matches){
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const CATS={dashboard:'Dashboard',calendar:'Kalend\u00e1\u0159',notes:'Pozn\u00e1mky',journal:'Den\u00edk',habits:'N\u00e1vyky'};
+const CATS={dashboard:'Dashboard',calendar:'Kalend\u00e1\u0159',notes:'Pozn\u00e1mky',journal:'Den\u00edk',habits:'N\u00e1vyky',pomo:'Pomo'};
 let stack=[],idx=0,cur='',ready=false,restoring=false,ignore=0;
 function desc(){
  const c=catOf();

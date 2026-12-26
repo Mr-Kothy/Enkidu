@@ -20,6 +20,7 @@ import './task-look.js';
 import './fab-extra.js';
 import './mob-bar.js';
 import './motion-x.js';
+import './pomo.js';
 const CSS=`html body .fab{width:3.8rem;height:3.8rem;inset-inline-end:2rem;bottom:2rem}
 html body .fab .ic{width:1.7rem;height:1.7rem}
 @media(max-width:700px){html body .fab{width:4rem;height:4rem;inset-inline-end:1.5rem;bottom:calc(1.6rem + env(safe-area-inset-bottom))}}`;
@@ -29,7 +30,8 @@ const ACT={
  dashboard:()=>window.enkiduDashFab?.(),
  notes:()=>visible('main.notes-full:not([hidden]) .nt-new')?.click(),
  journal:()=>visible('main.notes-full:not([hidden]) .nt-new')?.click(),
- habits:()=>visible('main.habits-full:not([hidden]) .hb-round')?.click()
+ habits:()=>visible('main.habits-full:not([hidden]) .hb-round')?.click(),
+ pomo:()=>window.enkiduPomo?.toggle()
 };
 const cat=()=>Object.keys(ACT).find(k=>document.body.dataset[k]==='open');
 let down=null,end=null;
@@ -41,6 +43,6 @@ window.addEventListener('click',e=>{
  const c=cat();if(!c||moved)return;
  e.stopImmediatePropagation();e.preventDefault();ACT[c]();
 },true);
-const TITLES={dashboard:'Přidat úkol na zobrazený den',notes:'Nová poznámka',journal:'Dnešní záznam',habits:'Nový návyk'};
+const TITLES={dashboard:'Přidat úkol na zobrazený den',notes:'Nová poznámka',journal:'Dnešní záznam',habits:'Nový návyk',pomo:'Start / pauza'};
 let orig=null;
 new MutationObserver(()=>{const f=document.querySelector('.fab');if(!f)return;if(orig===null)orig=f.title;const c=cat();f.title=c?TITLES[c]:orig;}).observe(document.body,{attributes:true});

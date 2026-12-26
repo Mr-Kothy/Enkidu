@@ -32,9 +32,10 @@ const CATS={
  todo:{name:'ToDo',icon:'inbox'},
  notes:{name:'Pozn\u00e1mky',icon:'book',flag:'notes'},
  habits:{name:'N\u00e1vyky',icon:'repeat',flag:'habits'},
- journal:{name:'Den\u00edk',icon:'pencil',flag:'journal'}
+ journal:{name:'Den\u00edk',icon:'pencil',flag:'journal'},
+ pomo:{name:'Pomo',icon:'clock',flag:'pomo'}
 };
-const DEF=['dashboard','calendar','todo','notes','habits','journal'],KEY='enkidu-topbar';
+const DEF=['dashboard','calendar','todo','notes','habits','journal','pomo'],KEY='enkidu-topbar';
 let order=DEF.slice();
 try{const a=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(a)){order=[...new Set([...a.filter(x=>CATS[x]),...DEF])];}}catch{}
 const nameOf=b=>b.querySelector?.('.name')?.textContent;
@@ -53,7 +54,7 @@ function active(){
  for(const id of DEF){const f=CATS[id].flag;if(f&&document.body.dataset[f]==='open'){cur=id;break;}}
  for(const id of DEF){const b=btns[id];if(id===cur)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
 }
-new MutationObserver(active).observe(document.body,{attributes:true,attributeFilter:['data-calendar','data-notes','data-habits','data-journal','data-dashboard']});
+new MutationObserver(active).observe(document.body,{attributes:true,attributeFilter:['data-calendar','data-notes','data-habits','data-journal','data-dashboard','data-pomo']});
 function hide(){
  const names=new Set(Object.values(CATS).filter(c=>c.flag).map(c=>c.name));names.add('Hledat');
  for(const c of nav.children)if(c.matches?.('button')){const n=nameOf(c);if(names.has(n))c.classList.add('tb-hide');}

@@ -1,5 +1,5 @@
 const nav=document.querySelector('.enkidu-layout nav');
-const FLAGS=['dashboard','calendar','notes','habits','journal'];
+const FLAGS=['dashboard','calendar','notes','habits','journal','pomo'];
 export const catOf=()=>FLAGS.find(k=>document.body.dataset[k]==='open')||'todo';
 export const navBtn=name=>nav?[...nav.children].find(x=>x.matches?.('button')&&x.querySelector('.name')?.textContent===name):null;
 const rowBtn=r=>r?.querySelector('button:not(.more-btn):not(.fold-toggle)');
