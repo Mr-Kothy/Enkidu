@@ -47,9 +47,9 @@ const POP='.ctx-menu,.ev-pop,.wx-pop,.cal-quick,.fab-hint,.toast,.ds-menu,.sel-m
 new MutationObserver(ms=>{
  if(reduce.matches)return;
  for(const m of ms)for(const n of m.removedNodes){
-  if(n.nodeType!==1||!n.matches?.(POP)||n.hidden)continue;
+  if(n.nodeType!==1||n.classList.contains('ghost-out')||!n.matches?.(POP)||n.hidden)continue;
   if(n.matches('.fab-hint'))continue;
-  const g=n.cloneNode(true);g.classList.add('ghost-out');g.removeAttribute('id');
+  const g=n.cloneNode(true);g.classList.add('ghost-out');g.removeAttribute('id');g.setAttribute('inert','');g.setAttribute('aria-hidden','true');
   document.body.append(g);
   g.addEventListener('animationend',()=>g.remove(),{once:true});
   setTimeout(()=>g.remove(),400);
