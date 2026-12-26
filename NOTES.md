@@ -1,6 +1,12 @@
 # Enkidu – pevná rozhodnutí a preference uživatele
 
-Tohle jsou věci, které uživatel řekl nebo potvrdil. Nemeň je v dalších iteracích, pokud o to uživatel sám výslovně nepožádá. Před větší změnou UI nejdřív přečti tento soubor.
+Tohle jsou věci, které uživatel řekl nebo potvrdil. Neměň je v dalších iteracích, pokud o to uživatel sám výslovně nepožádá. Před větší změnou UI nejdřív přečti tento soubor.
+
+## Hlavní princip ovládání (nejvyšší priorita)
+- Vše se přidává dvěma způsoby: **tažením plovoucího +** na cíl, nebo **kliknutím na plovoucí +**. Nové funkce nesmí zavádět další samostatná tlačítka „přidat“, pokud to jde řešit přes plovoucí +.
+- **Přetáhnout se dá všechno na všechno** a cíl na to musí smysluplně reagovat: úkol na úkol (podúkol), úkol na den/projekt/sekci/štítek/kategorii, poznámka/deník/návyk na projekt nebo štítek, plovoucí + na kterýkoli den, projekt, štítek, kategorii, úkol (podúkol), sekci, hodinu v týdnu/dni. Při přidávání nové funkce vždy zvaž, co se na ni dá přetáhnout a co ona umí přijmout, a doplň zvýraznění cíle (`data-drop-over` / `data-fab-over`) a popisek u tažení.
+- Cíle musí reagovat na sebe navzájem (zvýraznění při najetí, popisek co se stane, okamžitý výsledek).
+- Při tažení se nesmí dělat těžká práce (pozorovatelé ignorují `.fab-hint`, `.fab.dragging`).
 
 ## Spolupráce
 - Česky, věcně a neúplně formálně.
@@ -14,7 +20,7 @@ Tohle jsou věci, které uživatel řekl nebo potvrdil. Nemeň je v dalších it
 
 ## Kalendář
 - Týden = původní mřížka (dny jako sloupce, hodiny svisle). Nikdy časová osa s vodorovnými hodinami.
-- Týden se scrolluje vodorovně, souvisle po týdnech. Vertikální scroll nesmí vzniknout: výška horního řádku (celodenní události + úkoly) je proměnná podle viditelných dnů a hodiny se dopčítávají tak, aby se vše vešlo.
+- Týden se scrolluje vodorovně, souvisle po týdnech. Vertikální scroll nesmí vzniknout: výška horního řádku (celodenní události + úkoly) je proměnná podle viditelných dnů a hodiny se dopočítávají tak, aby se vše vešlo.
 - Zobrazení: Den, Týden, Měsíc, Čtvrtletí, Rok. Čtvrtletí a Rok jsou původní (dříve vypnutá) tlačítka, nikdy je nepřidávat podruhé.
 - Resizer pravého panelu se zobrazí jen když je panel viditelný.
 - Minikalendář má tečky událostí/úkolů.
@@ -30,15 +36,14 @@ Tohle jsou věci, které uživatel řekl nebo potvrdil. Nemeň je v dalších it
 - Tagy vždy na jednom řádku; co se nevejde, je v pilulce „…“ vypadající jako tag.
 - Popis projektu: bez placeholderu; klik do prázdného místa otevře psaní.
 - Ikona Dnes: číslo data malé (6,5 px; velikosti v rem se přes `design.js` zvětšují).
-- Při přepnutí kategorie se pamatuje poslední zobrazení (projekt/štítek/Dnes) a pozice scrollu; ToDo vede zpět do tého zobrazení, ne do Inboxu.
+- Při přepnutí kategorie se pamatuje poslední zobrazení (projekt/štítek/Dnes) a pozice scrollu; ToDo vede zpět do toho zobrazení, ne do Inboxu.
 
 ## Plovoucí +
 - Tažení na den/projekt/štítek/kategorii vytvoří položku tam; ve týdnu/dnu popisek ukazuje i čas, na který míříš.
 - Esc nebo pravé tlačítko myši při tažení ho zruší a vrátí na místo (ne pro dotyk).
-- Při tažení se nesmí dělat těžká práce (pozorovatele ignorují `.fab-hint`, `.fab.dragging`).
 
 ## Mobil
-- Ikony kategorií jsou schované ve vyjížděcím panelu pod datem v horní liště; tlačítko bočního panelu je vlevo v horní liště.
+- Ikony kategorií jsou schované ve vyjíždějícím panelu pod datem v horní liště; tlačítko bočního panelu je vlevo v horní liště.
 - Gesto zpět přetažením se na mobilu nepoužívá (historie se nezapisuje); boční lišta se otevírá tažením.
 
 ## Animace
