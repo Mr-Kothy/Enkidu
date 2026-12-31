@@ -1,6 +1,6 @@
 (async()=>{
  try{
-  const img=new Image();img.src='./icons/icon.svg';
+  const img=new Image();img.src='./icons/icon-ios.svg';
   await img.decode();
   const c=document.createElement('canvas');c.width=c.height=180;
   c.getContext('2d').drawImage(img,0,0,180,180);

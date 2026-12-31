@@ -10,6 +10,6 @@
  "theme_color": "#dc4c3e",
  "icons": [
   {"src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"},
-  {"src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable"}
+  {"src": "icons/icon-ios.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable"}
  ]
 }
