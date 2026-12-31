@@ -23,7 +23,7 @@ Tohle jsou věci, které uživatel řekl nebo potvrdil. Neměň je v dalších i
 
 ## Kalendář
 - Týden = původní mřížka (dny jako sloupce, hodiny svisle). Nikdy časová osa s vodorovnými hodinami.
-- Týden se scrolluje vodorovně, souvisle po týdnech. Vertikální scroll nesmí vzniknout: výška horního řádku (celodenní události + úkoly) je proměnná podle viditelných dnů a hodiny se dopočítávají tak, aby se vše vešlo.
+- Týden se scrolluje vodorovně, souvisle po týdnech. Najednou je vidět tolik dnů, kolik je nastaveno v kalendáři (5 nebo 7) – šířka sloupce se počítá ze šířky okna. Vertikální scroll nesmí vzniknout: výška horního řádku (celodenní události + úkoly) je proměnná podle viditelných dnů a hodiny se dopočítávají tak, aby se vše vešlo.
 - Zobrazení: Den, Týden, Měsíc, Čtvrtletí, Rok. Čtvrtletí a Rok jsou původní (dříve vypnutá) tlačítka, nikdy je nepřidávat podruhé.
 - Resizer pravého panelu se zobrazí jen když je panel viditelný.
 - Minikalendář má tečky událostí/úkolů.
@@ -40,7 +40,7 @@ Tohle jsou věci, které uživatel řekl nebo potvrdil. Neměň je v dalších i
 - Popis projektu: bez placeholderu; klik do prázdného místa otevře psaní.
 - Ikona Dnes: číslo data malé (6,5 px; velikosti v rem se přes `design.js` zvětšují).
 - Při přepnutí kategorie se pamatuje poslední zobrazení (projekt/štítek/Dnes) a pozice scrollu; ToDo vede zpět do toho zobrazení, ne do Inboxu.
-- **Kanban (Tabule)**: přepíná se v menu Zobrazení (ikona v horní liště) → Rozložení; platí pro projekty a Inbox, pamatuje se pro každý projekt zvlášť. Sloupce = sekce, karty = úkoly. Tažení karty: mezi sloupci/pořadí, na střed jiné karty = podúkol, na položky v bočním panelu (projekt, štítek, Inbox, Dnes). Plovoucí + lze pustit na sloupec (nový úkol v sekci) i na kartu (podúkol). Sloupce nemají vlastní tlačítka přidat (princip ovládání).
+- **Kanban (Tabule)**: přepíná se v menu Zobrazení (ikona v horní liště) → Rozložení; platí pro projekty, Inbox a **Další týden**, pamatuje se pro každý pohled zvlášť. Projekt/Inbox: sloupce = sekce, karty = úkoly. Další týdnen: sloupce = dny (po–ne), karty = úkoly + události z kalendáře (události se nepřetáhnou, klik otevře popup). Tažení karty: mezi sloupci/pořadí (v týdnu mění den), na střed jiné karty = podúkol, na položky v bočním panelu (projekt, štítek, Inbox, Dnes). Plovoucí + lze pustit na sloupec (nový úkol v sekci / na den) i na kartu (podúkol). Sloupce nemají vlastní tlačítka přidat (princip ovládání).
 
 ## Plovoucí +
 - Tažení na den/projekt/štítek/kategorii vytvoří položku tam; ve týdnu/dnu popisek ukazuje i čas, na který míříš.
