@@ -75,6 +75,7 @@ export const getJournal=()=>openNotes(JN);
 export function setJournal(o){packNotes(JN,o);}
 const CVD={days:7,from:'week',start:8,end:24,only:true,hours:0,dur:90,weeks:6};
 export const fitState={hours:0};
+export const getVisibleDays=()=>read(CV).days===5?5:7;
 export function getCalView(){
  const v=read(CV),n=(x,a,b,d)=>{x=Number(x);return Number.isFinite(x)?Math.min(b,Math.max(a,Math.round(x))):d;};
  const start=n(v.start,0,23,CVD.start),end=n(v.end,start+1,24,CVD.end),only=v.only===undefined?CVD.only:!!v.only;

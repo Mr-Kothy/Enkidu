@@ -1,11 +1,11 @@
-import {getCalView,fitState} from './prefs.js';
+import {getCalView,fitState,getVisibleDays} from './prefs.js';
 const CSS=`main.cal-full .wk-scroll{overflow-x:auto;overflow-y:auto}
 main.cal-full .wk-scroll>.wk-sticky,main.cal-full .wk-scroll>.wk-body{min-width:calc(3.2rem + var(--wk-n,7)*var(--wk-colw,9.5rem))}
 main.cal-full .wk-cols{grid-template-columns:repeat(var(--wk-n,7),minmax(var(--wk-colw,9.5rem),1fr))}
 main.cal-full .wk-row>div:first-child,main.cal-full .wk-body>.wk-gut{position:sticky;left:0;z-index:5;background:var(--bg)}`;
 const st=document.createElement('style');st.textContent=CSS;document.head.append(st);
 const LANE=22;
-let lastFirst='',lastLeft=0,pending=0,busy=false,wantKey='',emitT=0,busyT=0,adjT=0,adjN=0;
+let colPx=0,lastFirst='',lastLeft=0,pending=0,busy=false,wantKey='',emitT=0,busyT=0,adjT=0,adjN=0;
 function setup(){
  const pane=document.querySelector('main.cal-full'),root=pane?.querySelector('.cal-week'),body=pane?.querySelector('.cal-body');
  if(!(pane&&root&&body))return false;
@@ -15,6 +15,11 @@ function setup(){
  const dhs=()=>[...root.querySelectorAll('.wk-dh')];
  const colW=()=>root.querySelector('.wk-dh')?.offsetWidth||152;
  const release=()=>{busy=false;clearTimeout(busyT);};
+ const applyColW=sc=>{
+  if(!weekMode()){if(colPx){root.style.removeProperty('--wk-colw');colPx=0;}return;}
+  const rem=parseFloat(getComputedStyle(document.documentElement).fontSize)||16,w=Math.max(rem*6,(sc.clientWidth-3.2*rem)/getVisibleDays());
+  if(Math.abs(w-colPx)>.5){colPx=w;root.style.setProperty('--wk-colw',w+'px');}
+ };
  const emitView=()=>{
   clearTimeout(emitT);
   emitT=setTimeout(()=>{
@@ -73,6 +78,7 @@ function setup(){
   if(m!=='week'&&m!=='day')return;
   const sc=root.querySelector('.wk-scroll'),d=dhs();
   if(!sc)return;
+  applyColW(sc);
   if(weekMode()&&d.length>=14){
    const w=d[0].offsetWidth,first=d[0].dataset.day;
    if(pending){sc.scrollLeft=lastLeft+pending*w;pending=0;lastLeft=sc.scrollLeft;lastFirst=first;release();emitView();}
@@ -86,6 +92,12 @@ function setup(){
   }
   adjust();
  }).observe(root,{childList:true});
+ new ResizeObserver(()=>{
+  const sc=root.querySelector('.wk-scroll');if(!sc||!weekMode())return;
+  const old=colPx;applyColW(sc);
+  if(old&&colPx&&Math.abs(old-colPx)>.5){sc.scrollLeft=lastLeft*colPx/old;lastLeft=sc.scrollLeft;}
+  clearTimeout(adjT);adjT=setTimeout(()=>{adjN=0;adjust();},140);
+ }).observe(root);
  const goto=e=>{const k=e.detail?.key;if(!k||!weekMode())return;setTimeout(()=>toKey(k,true),280);};
  document.addEventListener('enkidu:minical-view',goto);
  document.addEventListener('enkidu:cal-goto',goto);
